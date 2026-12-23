@@ -5,6 +5,7 @@ from pathlib import Path
 import json,shutil
 
 ROOT=Path(__file__).resolve().parents[1]
+FIXTURE=ROOT/'tests/fixture'  # 固定的示例文档，不受 docs/ 改动影响
 
 disk='专业版最大磁盘为 60 TB'
 backup='专业版每天自动备份，备份保留 168 小时'
@@ -142,8 +143,8 @@ for a,b,unit,edited,exp in [
     add('双页 '+edited,exp,('@pair',(a,b,unit),edited))
 def prepare(b,c,edits):
     for p in (b,c):
-        shutil.copytree(ROOT/'docs',p/'docs')
-        shutil.copy(ROOT/'speclens.json',p)
+        shutil.copytree(FIXTURE/'docs',p/'docs')
+        shutil.copy(FIXTURE/'speclens.json',p)
     for f,a,v in edits:
         if f=='@pair':
             left,right,u=a
@@ -213,7 +214,7 @@ more=[
 ('大改写同值','pass',[db('如果您使用专业版，磁盘空间最多可以扩展到 60TB')]),
 ('大改写变值3','warn',[db('如果您使用专业版，磁盘空间最多可以扩展到 64TB')]),
 ('流量不限','block',[F('专业版每月流量不限量')]),
-('删一份文档','block',[('database-size',(ROOT/'docs/database-size.md').read_text(encoding='utf8'),'')]),
+('删一份文档','block',[('database-size',(FIXTURE/'docs/database-size.md').read_text(encoding='utf8'),'')]),
 ]
 
 F=lambda a,b:('faq',a,b); B=lambda b:('backup','备份保留 168 小时',b)

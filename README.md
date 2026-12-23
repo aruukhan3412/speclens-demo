@@ -114,7 +114,7 @@ python -B -m unittest discover -s tests
 | `docs/` | 示例产品文档 |
 | `speclens.json` | 一致性规则 |
 | `tools/speclens/` | 检查程序 |
-| `tests/` | 边界用例与自动化测试 |
+| `tests/` | 边界用例、固定的测试文档与自动化测试 |
 | `benchmark/` | 历史回放与错误注入脚本 |
 | `.github/workflows/` | GitHub Actions 配置 |
 
