@@ -38,14 +38,20 @@ def spot(h):
     if not match: return None
     num=match[0]
     unit=h['raw'].split(num,1)[1].strip()
-    rx=re.compile(re.escape(num)+r'(\s*)'+re.escape(unit)) if unit and unit in ' '.join(ls[h['line']-1:h['line']+6]) else re.compile(r'(?<![\d.])'+re.escape(num)+r'(?![\d.]*\d)()')
-    for k in range(h['line']-1,min(len(ls),h['line']+6)):
-        found=list(rx.finditer(ls[k]))
-        if len(found)>1: return None
-        if found:
-            m=found[0]
-            return ls,k,m,num,unit if m[0]!=num else ''
+    # Pin the mutation to the evidence line. A repeated value on a later
+    # line is not evidence that we found the target.
+    k = h['line'] - 1
+    number = r'(?<!\d)(?<!\d[.,])' + re.escape(num) + r'(?!\d|[.,]\d)'
+    if unit:
+        matches = list(re.finditer(number + r'(\s*)' + re.escape(unit) + r'(?![A-Za-z])', ls[k]))
+        if len(matches) == 1:
+            return ls, k, matches[0], num, unit
+    matches = list(re.finditer(number + '()', ls[k]))
+    if len(matches) == 1:
+        return ls, k, matches[0], num, ''
     return None
+
+
 with tempfile.TemporaryDirectory() as tmp:
     W = shutil.copytree(snapshot, Path(tmp)/'snapshot', symlinks=True)
     used=0

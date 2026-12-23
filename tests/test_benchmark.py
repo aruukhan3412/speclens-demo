@@ -31,6 +31,20 @@ class Benchmark(unittest.TestCase):
         return subprocess.run([sys.executable, '-B', str(BENCH/name), self.rules, *args],
                               cwd=self.root, capture_output=True, encoding='utf8', timeout=30)
 
+    def test_inject_distinguishes_suffixes_and_skips_ambiguous_targets(self):
+        rules = json.loads(self.rules.read_text(encoding='utf8'))
+        for source in rules[0]['sources']:
+            source['line'] = 'Example: {_} TB, storage: {value} TB'
+        self.rules.write_text(json.dumps(rules), encoding='utf8')
+        for other, expected in [('160', 'number 2 / 2'), ('60', 'skipped 2 read errors 0')]:
+            for name in self.sources:
+                (self.snapshot/name).write_text(f'Example: {other} TB, storage: 60 TB\n', encoding='utf8')
+            result = self.script('inject.py', self.snapshot)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(expected, result.stdout)
+            if other == '60':
+                self.assertEqual(result.stdout.count('no unique target'), 2)
+
     def test_mutations_are_isolated_and_read_errors_are_counted(self):
         result = self.script('inject.py', self.snapshot)
         self.assertEqual(result.returncode, 0, result.stderr)

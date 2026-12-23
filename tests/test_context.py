@@ -1,6 +1,11 @@
 """Regression tests for changes outside registered sentences."""
 import json
 import unittest
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/speclens"))
+import doc_context
 
 from test_checker import run
 from cases import db, disk
@@ -77,3 +82,70 @@ class Context(unittest.TestCase):
                      ('pricing','每月流量','每月流量（含赠送）')]:
             with self.subTest(edit=edit):
                 self.assertEqual(run([edit])[0], 'block')
+
+
+class ContextBoundaries(unittest.TestCase):
+    def check_edits(self, expected, edits, strict=False):
+        for edit in edits:
+            with self.subTest(edit=edit, strict=strict):
+                self.assertEqual(run([edit], strict=strict)[0], expected)
+
+    def test_corrections(self):
+        self.check_edits('block', [
+            after('该上限已提升至 **64 TB**'), after('更正：专业版上限改为 **64** TB'),
+            after('该上限已提升至\n64 TB'), after('该上限已提升至 64\nTB'),
+            after('说明如下。\n\n更正：专业版上限改为 64 TB'),
+            db(disk+'。更正：该上限已提升至 64 TB'), after('该上限不再适用'),
+            after('此条款已废止'), note('注：专业版流量现为 300 GB。'),
+            note('注：流量额度更新如下。\n\n专业版流量增至 300 GB。'),
+            ('faq','250 GB 流量','250 GB 流量（不再有效）'),
+            ('faq','250 GB 流量','250 GB 流量（已终止）'),
+            ('faq','250 GB 流量','250 GB 流量（每台服务器）')])
+
+    def test_scope_and_location(self):
+        for edit, target, line in [(after('说明：该上限现为 64 TB'), 'rule-1', 7),
+                                   (after('该上限已提升至\n64 TB'), 'rule-1', 7),
+                                   (after('说明如下。\n\n更正：专业版上限改为 64 TB'), 'rule-1', 9),
+                                   (note('注：专业版流量改为 300 GB，免费版不变。'), 'rule-3', 12),
+                                   (note('注：Pro traffic increased to 300 GB.'), 'rule-3', 12)]:
+            with self.subTest(edit=edit):
+                got, _, reports = run([edit])
+                self.assertEqual(got, 'block')
+                rows = json.loads(reports['report.json'])
+                self.assertEqual([(r['id'], c['line']) for r in rows for c in r['context']],
+                                 [(target, line)])
+
+    def test_unrelated_or_unchanged(self):
+        self.check_edits('pass', [
+            after('~~该上限已提升至 64 TB~~'), after('密码失效后，请重新登录'),
+            after('This limit has not been deprecated.'), after('本条款未被废止'),
+            note('注：企业版流量改为 300 GB，专业版不变。'),
+            after('该条款尚未失效'), after('下载链接已失效'),
+            after('Enterprise storage now 80 TB'), after('This limit is not deprecated.'),
+            after('本套餐实际示例：导入 80 TB 数据。'), after('示例：该上限已提升至 64 TB'),
+            note('注：Pro traffic increased to 250 GB.'),
+            note('Note: Enterprise traffic increased to 300 GB.'),
+            heading('如何处理失效的登录链接？'), heading('如何查看历史账单？')], strict=True)
+
+    def test_scope_changes(self):
+        title = '## 流量用完了怎么办？'
+        edits = [('faq', title, title+'\n\n仅适用于欧洲市场。'), heading('仅面向付费客户'),
+                 heading('For EU customers only'), note('注：专业版流量现为 250 GB，每台服务器。'),
+                 note('注：所有流量均按工作区计费。')]
+        self.check_edits('warn', edits)
+        self.check_edits('block', edits, strict=True)
+
+    def test_duplicate_evidence(self):
+        self.check_edits('pass', [db(disk+'。\n\n专业版最大磁盘为 60.0 TB'),
+            ('pricing','60 TB |','60 TB |\n| 最大磁盘 | 2 GB | 60.00 TB |')])
+        self.check_edits('block', [
+            ('pricing','60 TB |','60 TB |\n| 最大磁盘 | 免费 | 70 TB |'),
+            ('pricing','60 TB |','60 TB |\n| 最大磁盘 | 2 GB | 70000 GB |'),
+            ('pricing','250 GB |','250 GB |\n| 每月流量 | 5 GB | 不限 |')])
+
+    def test_removing_one_of_two_scope_headings(self):
+        old = doc_context.Page([(1, '# 仅限老客户'), (2, '## 专业版'), (3, '60 TB')])
+        new = doc_context.Page([(2, '## 专业版'), (3, '60 TB')])
+        hit = dict(file='disk.md', line=3, raw='60 TB')
+        notes = list(doc_context.changes(old, new, hit, hit, '专业版'))
+        self.assertEqual([(n['text'], n['removed']) for n in notes], [('仅限老客户', True)])

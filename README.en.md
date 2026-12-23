@@ -33,4 +33,4 @@ Standard mode flags changed scope for review and can block conflicting correctio
 
 The original evaluation used historical changes and synthetic mutations. The [Chinese README](README.md) identifies the measured revision and denominators. The newer context checks have local regression tests. Their real-world recall is unknown.
 
-Only registered facts are checked systematically. Context detection uses local headings and nearby visible lines. Distant corrections, complex markup and references to external files may be missed. The demo ships with a prebuilt contract. It does not include the model-assisted baseline generator.
+Only registered facts are checked systematically. Context detection uses enclosing headings, explicit same-line corrections, the preceding visible line and up to three following visible lines. Table notes are measured from the edges of the table. Distant corrections, complex markup and references to external files may be missed. The demo ships with a prebuilt contract. It does not include the model-assisted baseline generator.

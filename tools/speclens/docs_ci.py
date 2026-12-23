@@ -223,7 +223,7 @@ def bound_cell(raw,s,line):
             raise ValueError(f'第 {n} 行对应多个同名列“{want}”，无法确定目标值')
         if not new or len(new)<3 or heads[n].count(want)!=1 or words_of(new[1])!=words_of(old[1]) or not words_of(old[1]): continue
         i=heads[n].index(want)
-        if i<len(new): out.append((n,t,clean(new[i]),clean(old[at])))
+        out.append((n,t,clean(new[i]) if i<len(new) else '',clean(old[at])))
     return out
 
 def with_columns(root,rule):
@@ -263,8 +263,9 @@ def field(root,s):
             left,right=(re.escape(x).replace(re.escape('{_}'),NUMBER) for x in old.split('{value}'))
             if m:=re.fullmatch(left+'('+token+')'+right,new): found.append((n,m[1],t,t))
         if not found and cells: raise ValueError('No line matches the rule')
-        same=[x for x in found if any(rx.fullmatch(core(x[2])) for rx in patterns)]
-        if len(found)>1 and same: found=same
+        if len(found)!=len(cells):
+            rows='、'.join(str(n) for n,*_ in cells)
+            raise ValueError(f'同名行中的数值或单位无法统一解析（行 {rows}）')
     for group in () if found else (lines,paragraphs(raw_lines)):
         for n,t in group:
             for candidates in ([core(t)],pieces(t)):
@@ -277,7 +278,10 @@ def field(root,s):
         near=difflib.get_close_matches(core(templates(s)[0]),[t for _,t in lines],1,0.5)
         hint=next((f'. Closest is line {n}: {t}' for n,t in lines if near and t==near[0]),'')
         raise ValueError('No line matches the rule'+hint)
-    if len({x[1].replace(',','') for x in found})>1:
+    if values is None and any(len(x[1])>20 for x in found):
+        raise ValueError('Oversized number')
+    distinct={values[x[1]] if values is not None else Decimal(x[1].replace(',','')) for x in found}
+    if len(distinct)>1:
         raise ValueError('同一文档存在多个不同数值：'+'、'.join(f'第 {n} 行为 {raw}' for n,raw,_,_ in found))
     n,raw,excerpt,piece=found[0]
     renamed=''
@@ -289,7 +293,7 @@ def field(root,s):
         now=head[at] if head and at<len(head) else ''
         a,b=PLAN_WORD.search(s['column']),PLAN_WORD.search(now)
         renamed=now if s['column'].casefold() not in head else ''
-        if renamed and doc_context.EXPIRED.search(renamed):
+        if renamed and doc_context.expired(renamed):
             raise ValueError(f'表头包含失效声明：{renamed}')
         if head and s['column'].casefold() not in head and a and b and a[0].casefold()!=b[0].casefold():
             raise ValueError(f"表头已变更：原为“{s['column']}”，现为“{now}”")
@@ -297,7 +301,6 @@ def field(root,s):
         unit,value='enum',values[raw]
     else:
         unit,scale=FACTORS.get(unit_of(s),(unit_of(s),1))
-        if len(raw)>20: raise ValueError('Oversized number')
         value=Decimal(raw.replace(',',''))*scale
     if values is None:
         # Show the unit when it stands next to the number: "64 TB", not "64".
@@ -355,6 +358,7 @@ UPPER=re.compile(r'[≤<＜]|最大|最多|最高|至多|不超过|不得超过|
 LOWER=re.compile(r'#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',re.I)
 BASIS=dict(工作区=r'每(?:个)?工作区|/\s*工作区|(?:per|each|/)\s*workspace\b',
     设备=r'每(?:台|个)?设备|/\s*设备|(?:per|each|/)\s*device\b',
+    服务器=r'每(?:台|个)?服务器|/\s*服务器|(?:per|each|/)\s*server\b',
     集群=r'每(?:个)?集群|/\s*集群|(?:per|each|/)\s*cluster\b',
     实例=r'每(?:个)?实例|/\s*实例|(?:per|each|/)\s*instance\b',
     用户=r'每(?:个)?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
@@ -385,7 +389,7 @@ def sense(text,a,b):
     own=re.split(r'[。；;，,]|\.\s',text[:a])[-1]+' # '+re.split(r'[。；;，,]|\.\s',text[b:])[0]
     find=lambda t,group=PERIODS:{k for k,rx in group.items() if re.search(rx,t,re.I)}
     whole=re.split(r'[。；;]|\.\s',text[:a])[-1]+' # '+re.split(r'[。；;]|\.\s',text[b:])[0]
-    return dict(basis=find(own,BASIS),bases=find(text,BASIS),limits=find(whole,LIMITS),span=bool(RANGE.search(text[:a])),own=find(own),period=find(own) or find(text),upper=bool(UPPER.search(own)),lower=bool(LOWER.search(own)),deny=bool(DENY.search(own) or doc_context.EXPIRED.search(whole) or '暂不提供' in whole))
+    return dict(basis=find(own,BASIS),bases=find(text,BASIS),limits=find(whole,LIMITS),span=bool(RANGE.search(text[:a])),own=find(own),period=find(own) or find(text),upper=bool(UPPER.search(own)),lower=bool(LOWER.search(own)),deny=bool(DENY.search(own) or doc_context.expired(whole) or '暂不提供' in whole))
 
 def find_all(text,group):
     return {k for k,rx in group.items() if re.search(rx,text,re.I)}
@@ -730,8 +734,8 @@ def context_changes(prev, cur, page, strict):
             continue
         for note in doc_context.changes(page(False, name), page(True, name),
                                         prior[name], hit, cur['scope']):
-            text = note['text']
-            correction = False
+            text = core(note['text'])
+            correction = equivalent = False
             if not note['removed'] and doc_context.CORRECTION.search(text):
                 for m in re.finditer(NUMBER, text):
                     unit = UNIT_WORD.match(text[m.end():])
@@ -743,7 +747,12 @@ def context_changes(prev, cur, page, strict):
                         if amount != value_key(hit):
                             correction = True
                             break
-            expired = not note['removed'] and bool(doc_context.EXPIRED.search(text))
+                        equivalent = True
+            expired = not note['removed'] and bool(doc_context.expired(text))
+            if (equivalent and not correction and not expired and not doc_context.LIMIT.search(text)
+                    and not any(find_all(text, group) for group in (BASIS, LIMITS, PERIODS))
+                    and not DENY.search(text) and len(re.findall(NUMBER, text)) == 1):
+                continue
             note['blocking'] = bool(strict or correction or expired)
             note['reason'] = ('附近存在不同数值的更正' if correction else
                               '条款可能已失效' if expired else '适用范围可能变化')
