@@ -8,7 +8,8 @@
         {
           "file": "docs/pricing.md",
           "line": "| 最大磁盘 | {_} GB | {value} TB |",
-          "unit": "TB"
+          "unit": "TB",
+          "column": "专业版"
         },
         {
           "file": "docs/disk-types.md",
@@ -29,7 +30,8 @@
         {
           "file": "docs/pricing.md",
           "line": "| 最大磁盘 | {value} GB | {_} TB |",
-          "unit": "GB"
+          "unit": "GB",
+          "column": "免费版"
         },
         {
           "file": "docs/database-size.md",
@@ -45,7 +47,8 @@
         {
           "file": "docs/pricing.md",
           "line": "| 每月流量 | {_} GB | {value} GB |",
-          "unit": "GB"
+          "unit": "GB",
+          "column": "专业版"
         },
         {
           "file": "docs/faq.md",
@@ -61,7 +64,8 @@
         {
           "file": "docs/pricing.md",
           "line": "| 每月流量 | {value} GB | {_} GB |",
-          "unit": "GB"
+          "unit": "GB",
+          "column": "免费版"
         },
         {
           "file": "docs/faq.md",
@@ -77,7 +81,8 @@
         {
           "file": "docs/pricing.md",
           "line": "| 备份保留 | 不提供 | {value} 天 |",
-          "unit": "day"
+          "unit": "day",
+          "column": "专业版"
         },
         {
           "file": "docs/backup.md",

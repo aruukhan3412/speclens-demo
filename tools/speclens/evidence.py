@@ -232,6 +232,8 @@ def checked(data):
         page=pages[row['page']]
         if page['status']=='blocked':
             raise ValueError('No evidence in blocked page')
+        try: page['blocks'][row['block']]
+        except (IndexError,KeyError,TypeError): raise ValueError(f"{page['id']} has no paragraph {row['block']!r}") from None
         block=normalize(page['blocks'][row['block']])
         if page.get('file') and block not in normalize('\n'.join(attached(page))):
             raise ValueError('Block is not in the attached file: '+str(row['block']))

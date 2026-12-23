@@ -1,0 +1,386 @@
+[
+ {
+  "id": "free-storage",
+  "scope": "Free storage",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Storage](#storage) | {value} GB/project | ${_}/GB-month | ${_}/GB-month |",
+    "unit": "GB"
+   },
+   {
+    "file": "content/docs/guides/branching-schema-only.md",
+    "line": "On the Free plan, all branches in a project share a total storage limit of {value} GB",
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "id": "free-egress",
+  "scope": "Free egress",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Public network transfer](#public-network-transfer) | {value} GB included | {_} GB included, then ${_}/GB | {_} GB included, then ${_}/GB |",
+    "unit": "GB"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Free plans include {value} GB/month, while paid plans include 100 GB/month, then $0.10/GB",
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "id": "paid-egress",
+  "scope": "Paid egress",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Public network transfer](#public-network-transfer) | {_} GB included | {value} GB included, then ${_}/GB | {_} GB included, then ${_}/GB |",
+    "unit": "GB"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Free plans include 5 GB/month, while paid plans include {value} GB/month, then $0.10/GB",
+    "unit": "GB"
+   }
+  ]
+ },
+ {
+  "id": "egress-price",
+  "scope": "Egress price",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Public network transfer](#public-network-transfer) | {_} GB included | {_} GB included, then ${value}/GB | {_} GB included, then ${_}/GB |",
+    "unit": "$"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Free plans include 5 GB/month, while paid plans include 100 GB/month, then ${value}/GB",
+    "unit": "$"
+   }
+  ]
+ },
+ {
+  "id": "launch-or-agent-compute-price",
+  "scope": "Launch or agent compute price",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Compute](#compute) | {_} CU-hours/project | ${value}/CU-hour | ${_}/CU-hour |",
+    "unit": "$"
+   },
+   {
+    "file": "content/docs/introduction/agent-plan.md",
+    "line": "| Compute | ${value} per compute unit hour <br/> _Usage-based pricing for agent-specific workloads_ |",
+    "unit": "$"
+   },
+   {
+    "file": "content/docs/guides/ai-agent-integration.md",
+    "line": "Scale sustainably \u2014 Paid users consume from your credits (${value} per compute unit hour)",
+    "unit": "$"
+   }
+  ]
+ },
+ {
+  "id": "storage-price",
+  "scope": "Storage price",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Storage](#storage) | {_} GB/project | ${value}/GB-month | ${_}/GB-month |",
+    "unit": "$"
+   },
+   {
+    "file": "content/docs/introduction/agent-plan.md",
+    "line": "| Storage | ${value} per GB-month <br/> _Standard storage pricing_ |",
+    "unit": "$"
+   }
+  ]
+ },
+ {
+  "id": "instant-restore-price",
+  "scope": "Instant restore price",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Instant restore](#instant-restore) | \u2014 | ${value}/GB-month | ${_}/GB-month |",
+    "unit": "$"
+   },
+   {
+    "file": "content/docs/introduction/restore-window.md",
+    "line": "| Launch | ${value}/GB-month |",
+    "unit": "$"
+   }
+  ]
+ },
+ {
+  "id": "free-branches",
+  "scope": "Free branches",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Branches](#branches) | {value}/project | {_}/project | {_}/project |",
+    "unit": "number"
+   },
+   {
+    "file": "content/docs/guides/project-collaboration-guide.md",
+    "line": "For example, a Neon Free plan user is limited to {value} branches per project, but if they are using your project, there is no such restriction",
+    "unit": "number"
+   }
+  ]
+ },
+ {
+  "id": "launch-restore-window",
+  "scope": "Launch restore window",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Restore window](#restore-window) | {_} hours, up to {_} GB-month | Up to {value} days | Up to {_} days |",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/restore-window.md",
+    "line": "| Launch | {_} day | {value} days |",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "You can increase this up to the maximum for your plan (6 hours for Free, {value} days for Launch, 30 days for Scale)",
+    "unit": "day"
+   }
+  ]
+ },
+ {
+  "id": "scale-restore-window",
+  "scope": "Scale restore window",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Restore window](#restore-window) | {_} hours, up to {_} GB-month | Up to {_} days | Up to {value} days |",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/restore-window.md",
+    "line": "| Scale | {_} day | {value} days |",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "You can increase this up to the maximum for your plan (6 hours for Free, 7 days for Launch, {value} days for Scale)",
+    "unit": "day"
+   }
+  ]
+ },
+ {
+  "id": "default-paid-restore-window",
+  "scope": "Default paid restore window",
+  "sources": [
+   {
+    "file": "content/docs/introduction/branching.md",
+    "line": "The restore window determines how far back you can restore data, with defaults of 6 hours on Free plan and {value} day on paid plans",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/restore-window.md",
+    "line": "| Launch | {value} day | {_} days |",
+    "unit": "day"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Adjust your restore window \u2014 By default, Neon retains history for 6 hours on Free plan projects and {value} day on paid plan projects",
+    "unit": "day"
+   }
+  ]
+ },
+ {
+  "id": "default-free-restore-window",
+  "scope": "Default free restore window",
+  "sources": [
+   {
+    "file": "content/docs/introduction/branching.md",
+    "line": "The restore window determines how far back you can restore data, with defaults of {value} hours on Free plan and 1 day on paid plans",
+    "unit": "h"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Adjust your restore window \u2014 By default, Neon retains history for {value} hours on Free plan projects and 1 day on paid plan projects",
+    "unit": "h"
+   },
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Restore window](#restore-window) | {value} hours, up to {_} GB-month | Up to {_} days | Up to {_} days |",
+    "unit": "h"
+   }
+  ]
+ },
+ {
+  "id": "autoscaling-max",
+  "scope": "Autoscaling max",
+  "sources": [
+   {
+    "file": "content/docs/ai/ai-scale-with-neon.md",
+    "line": "Autoscaling is supported up to {value} CU",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/extensions/neon-utils.md",
+    "line": "A Neon compute can have anywhere from .25 to 56 CU, but _Autoscaling_ is only supported up to {value} CU",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/manage/computes.md",
+    "line": "Autoscaling is supported up to {value} CU",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Autoscaling](#autoscaling) | Up to {_} CU ({_} GB RAM) | Up to {value} CU ({_} GB RAM) | Up to {_} CU (fixed computes up to {_} CU / {_} GB RAM) |",
+    "unit": "CU"
+   }
+  ]
+ },
+ {
+  "id": "largest-compute",
+  "scope": "Largest compute",
+  "sources": [
+   {
+    "file": "content/docs/ai/ai-scale-with-neon.md",
+    "line": "Neon supports compute sizes ranging from .25 CU (1 GB RAM) up to {value} CU (224 GB RAM)",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/extensions/neon-utils.md",
+    "line": "A Neon compute can have anywhere from .25 to {value} CU, but _Autoscaling_ is only supported up to 16 CU",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Autoscaling](#autoscaling) | Up to {_} CU ({_} GB RAM) | Up to {_} CU ({_} GB RAM) | Up to {_} CU (fixed computes up to {value} CU / {_} GB RAM) |",
+    "unit": "CU"
+   }
+  ]
+ },
+ {
+  "id": "free-compute-max",
+  "scope": "Free compute max",
+  "sources": [
+   {
+    "file": "content/docs/manage/computes.md",
+    "line": "The Neon Free plan supports computes with up to {value} CU (8 GB of RAM)",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/guides/ai-agent-integration.md",
+    "line": "Compute limits \u2014 Free projects can autoscale up to {value} CU, while paid projects can scale up to 16 CU for more demanding workloads",
+    "unit": "CU"
+   },
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Autoscaling](#autoscaling) | Up to {value} CU ({_} GB RAM) | Up to {_} CU ({_} GB RAM) | Up to {_} CU (fixed computes up to {_} CU / {_} GB RAM) |",
+    "unit": "CU"
+   }
+  ]
+ },
+ {
+  "id": "scale-to-zero-default",
+  "scope": "Scale to zero default",
+  "sources": [
+   {
+    "file": "content/docs/connect/connection-errors.md",
+    "line": "Neon automatically suspends a compute after {value} minutes of inactivity, by default",
+    "unit": "min"
+   },
+   {
+    "file": "content/docs/connect/connection-latency.md",
+    "line": "By default, Neon scales a compute to zero after {value} minutes of inactivity",
+    "unit": "min"
+   },
+   {
+    "file": "content/docs/guides/scale-to-zero-guide.md",
+    "line": "On the Free plan, scale to zero is always enabled and automatically suspends your compute after {value} minutes of inactivity",
+    "unit": "min"
+   },
+   {
+    "file": "content/docs/reference/compatibility.md",
+    "line": "You can't disable scale to zero on Neon's Free plan, where your compute always suspends after {value} minutes of inactivity",
+    "unit": "min"
+   },
+   {
+    "file": "content/docs/guides/benchmarking-latency.md",
+    "line": "Free-tier Neon databases automatically suspend after {value} minutes of inactivity",
+    "unit": "min"
+   },
+   {
+    "file": "content/docs/introduction/cost-optimization.md",
+    "line": "Enable scale to zero \u2014 For non-production environments or databases with intermittent usage, enable [scale to zero](/docs/introduction/scale-to-zero) to suspend your compute after {value} minutes of inactivity",
+    "unit": "min"
+   }
+  ]
+ },
+ {
+  "id": "free-snapshots",
+  "scope": "Free snapshots",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Snapshots](#snapshots) | {value} snapshot | {_} snapshots | {_} snapshots |",
+    "unit": "snapshot"
+   },
+   {
+    "file": "content/docs/ai/ai-database-versioning.md",
+    "line": "Limits and pricing: The Free plan includes {value} snapshot, and paid plans (including the [Agent plan](https://neon.com/use-cases/ai-agents)) include 10 snapshots",
+    "unit": "snapshot"
+   }
+  ]
+ },
+ {
+  "id": "pooled-connections",
+  "scope": "Pooled connections",
+  "sources": [
+   {
+    "file": "content/docs/connect/connection-pooling.md",
+    "line": "Neon uses [PgBouncer](https://www.pgbouncer.org/) to support connection pooling, enabling up to {value} concurrent connections",
+    "unit": "number"
+   },
+   {
+    "file": "content/docs/get-started/production-readiness.md",
+    "line": "Neon's [connection pooling](/docs/connect/connection-pooling) feature supports up to {value} concurrent connections",
+    "unit": "number"
+   },
+   {
+    "file": "content/docs/manage/computes.md",
+    "line": "To avoid any max_connections constraints, you can use a pooled connection with your application, which supports up to {value} concurrent user connections",
+    "unit": "number"
+   },
+   {
+    "file": "content/docs/guides/hasura.md",
+    "line": "You can also enable connection pooling in Neon to support up to {value} concurrent connections",
+    "unit": "number"
+   },
+   {
+    "file": "content/docs/get-started/production-checklist.md",
+    "line": "Connection pooling with [PgBouncer](https://www.pgbouncer.org/) allows your database to handle up to {value} concurrent connections, reducing connection overhead and improving performance",
+    "unit": "number"
+   }
+  ]
+ },
+ {
+  "id": "paid-snapshots",
+  "scope": "Paid snapshots",
+  "sources": [
+   {
+    "file": "content/docs/introduction/plans.md",
+    "line": "| [Snapshots](#snapshots) | {_} snapshot | {value} snapshots | {_} snapshots |",
+    "unit": "snapshots"
+   },
+   {
+    "file": "content/docs/ai/ai-database-versioning.md",
+    "line": "Limits and pricing: The Free plan includes 1 snapshot, and paid plans (including the [Agent plan](https://neon.com/use-cases/ai-agents)) include {value} snapshots",
+    "unit": "snapshots"
+   }
+  ]
+ }
+]

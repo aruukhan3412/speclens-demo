@@ -24,6 +24,13 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
           persist-credentials: false
+      - name: Read the version before this push
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.before }}
+          path: base
+          persist-credentials: false
       - name: Check contracts
         shell: bash
         run: |
@@ -36,6 +43,7 @@ jobs:
             fi
             python3 -B base/tools/speclens/docs_ci.py --base base "${args[@]}"
           else
+            if [[ -f base/speclens.json ]]; then args+=(--base base); fi
             python3 -B candidate/tools/speclens/docs_ci.py "${args[@]}"
           fi
       - name: Retain report on both pass and failure

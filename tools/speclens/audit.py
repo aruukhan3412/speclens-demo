@@ -10,7 +10,7 @@ from evidence import normalize,run,number_words,cn_value,dates,UNLIMITED
 
 SCOPE=('product','plan','region','period','version','audience','condition','effective')
 UNKNOWN={'','?','unknown','待核实','未知','unspecified','null','none','-','tbd'}
-FACTORS={'TB':('B',10**12),'TiB':('B',2**40),'MB':('B',10**6),'GB':('B',10**9),'MiB':('B',2**20),'GiB':('B',2**30),
+FACTORS={'PB':('B',10**15),'PiB':('B',2**50),'TB':('B',10**12),'TiB':('B',2**40),'MB':('B',10**6),'GB':('B',10**9),'MiB':('B',2**20),'GiB':('B',2**30),
          'KB':('B',1000),'KiB':('B',1024),'h':('ms',3600000),'min':('ms',60000),
          's':('ms',1000),'ms':('ms',1),'day':('ms',86400000),'week':('ms',604800000),'month':('month',1),'year':('month',12)}
 # Plain counts: the metric says what is counted, so 5 个 and 5 users are the same amount.
@@ -35,6 +35,7 @@ CLASH=('conflict_candidate','text_differs')
 OPS={'eq','lt','le','gt','ge','range'}
 
 def key(x):
+    if isinstance(x,(int,float)) and not isinstance(x,bool): x=str(x)
     return ' '.join(unicodedata.normalize('NFKC',x).casefold().split()) if isinstance(x,str) else ''
 
 def plan(x):
@@ -68,8 +69,11 @@ def bounds(row):
         parts=[int(x) for x in row['value'].split('-')]
         first=date(*parts,*[1]*(3-len(parts)))
         last=first if len(parts)==3 else (first.replace(day=28)+timedelta(4)).replace(day=1)-timedelta(1)
-        return 'date',(Decimal(first.toordinal()),True,Decimal(last.toordinal()),True),row.get('binding_checked') is True
+        if op=='range': raise ValueError('Give a date range as two rows')
+        low,high=Decimal(first.toordinal()),Decimal(last.toordinal())
+        return 'date',(None if op in ('le','lt') else high if op=='gt' else low,op!='gt',None if op in ('ge','gt') else low if op=='lt' else high,op!='lt'),row.get('binding_checked') is True
     if row.get('value')=='unlimited':
+        if re.search(r'\b(?:not|no longer|isn.t|never)\s+(?:\w+\s+)?unlimited|(?:不是|并非|不再)\s*(?:无限|不限)',row['quote'],re.I): raise ValueError('The excerpt denies unlimited')
         if not UNLIMITED.search(row['quote']) and not re.search(r'\b(?:no|not|without)\b.{0,60}\blimit|(?:没有|无|不设).{0,12}(?:上限|限制)',row['quote'],re.I): raise ValueError('The excerpt does not say unlimited')
         top=Decimal('Infinity')
         return SCALES.get(unit,(unit,1))[0],(top,True,top,True),row.get('binding_checked') is True
@@ -124,7 +128,7 @@ def automatic(row):
     if not match:
         raise ValueError('No supported unit next to value')
     unit=WORDS.get(match[1],match[1])
-    if re.search(r'(?i)\b(?:under|above|less|over|more|from|minimum|between|at least|not|up to)\b|[<>≤≥]|至少|超过|起步|不到|最多|最高|最少|不超过|以内|以上|上限为止',q):
+    if re.search(r'(?i)\b(?:under|above|less|over|more|from|minimum|between|at least|not|up to|maximum|max|min|at most)\b|[<>≤≥]|至少|超过|起步|不到|最多|最高|最少|最低|最大|最小|不低于|不超过|以内|以上|上限|下限',q):
         return dict(row,unit=unit,value=n[0].replace(',',''),exact=False)
     return dict(row,unit=unit,value=n[0].replace(',',''))
 
@@ -167,6 +171,8 @@ def todo(rows,unknown):
 
 def calendar(a,b):
     """365 days is a year; 30 days and a month, or 180 days and half a year, only roughly agree. None: unrelated."""
+    a,b=(dict(r,unit=WORDS.get(r['unit'],r['unit'])) for r in (a,b))
+    if any(r.get('op','eq')!='eq' for r in (a,b)): return False if {a['unit'],b['unit']}<={'day','month','year'} else None
     if {a['unit'],b['unit']}-{'day','month','year'} or 'day' not in (a['unit'],b['unit']) or 'unlimited' in (a['value'],b['value']) or any(r.get('op','eq')=='range' for r in (a,b)): return None
     days,other=(a,b) if a['unit']=='day' else (b,a)
     n,m=Decimal(str(days['value'])),Decimal(str(other['value']))
@@ -272,7 +278,7 @@ def audit(rows,same=False):
             if different:
                 verdict='scope_differs'
             elif u!=v and calendar(a,b) is not None and not (unknown or unclear or not safe or not ok):
-                verdict='consistent' if calendar(a,b) else 'basis_review'
+                verdict='consistent' if calendar(a,b) and bases[0]==bases[1] else 'basis_review'
             elif u!=v:
                 verdict='incomparable_units'
             elif unknown or unclear or not safe or not ok:
