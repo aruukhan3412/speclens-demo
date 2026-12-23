@@ -1,0 +1,48 @@
+name: SpecLens
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  consistency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read candidate documents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Read base revision and checker
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Check contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--root candidate --out "$RUNNER_TEMP/speclens" --summary "$GITHUB_STEP_SUMMARY")
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            if [[ ! -f base/tools/speclens/docs_ci.py || ! -f base/speclens.json ]]; then
+              echo "Bootstrap required. Install the checker on the base branch first." >> "$GITHUB_STEP_SUMMARY"
+              exit 2
+            fi
+            python3 -B base/tools/speclens/docs_ci.py --base base "${args[@]}"
+          else
+            python3 -B candidate/tools/speclens/docs_ci.py "${args[@]}"
+          fi
+      - name: Retain report on both pass and failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speclens-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/speclens/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "rules": [
+    {
+      "id": "rule-1",
+      "scope": "最大磁盘 · 专业版",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 最大磁盘 | {_} GB | {value} TB |",
+          "unit": "TB"
+        },
+        {
+          "file": "docs/disk-types.md",
+          "line": "标准磁盘最大 {value} TB",
+          "unit": "TB"
+        },
+        {
+          "file": "docs/database-size.md",
+          "line": "专业版最大磁盘为 {value} TB",
+          "unit": "TB"
+        }
+      ]
+    },
+    {
+      "id": "rule-2",
+      "scope": "最大磁盘 · 免费版",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 最大磁盘 | {value} GB | {_} TB |",
+          "unit": "GB"
+        },
+        {
+          "file": "docs/database-size.md",
+          "line": "免费版的磁盘固定为 {value} GB，不会自动扩容",
+          "unit": "GB"
+        }
+      ]
+    },
+    {
+      "id": "rule-3",
+      "scope": "每月流量 · 专业版",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 每月流量 | {_} GB | {value} GB |",
+          "unit": "GB"
+        },
+        {
+          "file": "docs/faq.md",
+          "line": "专业版每月包含 {value} GB 流量，超出后按量计费",
+          "unit": "GB"
+        }
+      ]
+    },
+    {
+      "id": "rule-4",
+      "scope": "每月流量 · 免费版",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 每月流量 | {value} GB | {_} GB |",
+          "unit": "GB"
+        },
+        {
+          "file": "docs/faq.md",
+          "line": "免费版每月包含 {value} GB 流量，适合个人小项目",
+          "unit": "GB"
+        }
+      ]
+    },
+    {
+      "id": "rule-5",
+      "scope": "备份保留 · 专业版",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 备份保留 | 不提供 | {value} 天 |",
+          "unit": "day"
+        },
+        {
+          "file": "docs/backup.md",
+          "line": "专业版每天自动备份，备份保留 {value} 小时",
+          "unit": "h"
+        }
+      ]
+    }
+  ]
+}
