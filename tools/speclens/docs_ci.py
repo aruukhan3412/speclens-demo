@@ -5,11 +5,11 @@ from decimal import Decimal
 from datetime import date, datetime
 import argparse, difflib, html, json, os, re, sys
 from audit import FACTORS, WORDS, fingerprint
-import doc_context
+import doc_context, policy
 
 PATH=re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
 DOCS=('.md','.mdx','.txt')
-TYPES=dict(top={'schema','rules','scan','mode','note'},rule={'id','scope','sources','watch','ignore','replaces','note'},source={'file','line','unit','values','column','note'})
+TYPES=dict(top={'schema','rules','scan','mode','note'},rule={'id','scope','sources','watch','ignore','replaces','note','policy'},source={'file','line','unit','values','column','note'})
 NUMBER=r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
 UNIT_WORD=re.compile(r'\s*('+'|'.join(sorted({*FACTORS,*WORDS},key=len,reverse=True))+r')(?![a-zA-Z])')
 
@@ -49,11 +49,19 @@ def known(item,kind):
     extra=set(item)-TYPES[kind]
     if extra: raise ValueError(f"Unknown field {', '.join(sorted(map(repr,extra)))}; allowed: {', '.join(sorted(TYPES[kind]))}")
 
+def policies(root):
+    return policy.load(read(root,policy.FILE)) if (root/policy.FILE).exists() or (root/policy.FILE).is_symlink() else {}
+
+def trial(root,base=None):
+    """Report without blocking. A change cannot switch this on for itself: the earlier version must allow it too."""
+    mode=lambda r:json.loads(read(r,'speclens.json')).get('mode')=='trial'
+    return mode(root) and (not base or not (base/'speclens.json').is_file() or mode(base))
+
 def contracts(root):
     data=json.loads(read(root,'speclens.json'),object_pairs_hook=unique)
     known(data,'top')
-    if data.get('mode','standard') not in ('standard','strict'):
-        raise ValueError('mode must be standard or strict')
+    if data.get('mode','standard') not in ('standard','strict','trial'):
+        raise ValueError('mode must be standard, strict or trial')
     if type(data['schema']) is not int or data['schema']!=1 or not isinstance(data['rules'],list) or not data['rules']:
         raise ValueError('Expected schema 1 and rules')
     scan=data.get('scan',[])
@@ -80,8 +88,10 @@ def validate(rule):
     known({k:v for k,v in rule.items() if k not in ('scan','strict')},'rule')
     if not isinstance(rule['scope'],str) or not rule['scope'].strip():
         raise ValueError('Specify the scope')
-    if not isinstance(rule['sources'],list) or len(set(s['file'] for s in rule['sources']))<2:
-        raise ValueError('Specify two or more files')
+    if not isinstance(rule['sources'],list) or len(set(s['file'] for s in rule['sources']))<(1 if rule.get('policy') else 2):
+        raise ValueError('Specify two or more files, or link one file to a policy')
+    if 'policy' in rule and (not isinstance(rule['policy'],str) or not rule['policy']):
+        raise ValueError('policy must be the id of an entry in policies.json')
     kinds={}
     for s in rule['sources']:
         known(s,'source')
@@ -580,7 +590,7 @@ def added(old,new):
 def newcomers(rule,result,name,fresh,heads=None):
     """New sentences that seem to be about the rule but give another number. A hint, not a verdict."""
     good=[h for h in result['evidence'] if h.get('value') and h['unit']!='enum']
-    if result['state']!='match' or len(good)<2: return []
+    if result['state']!='match' or len(good)<(1 if rule.get('policy') else 2): return []
     value=Decimal(good[0]['value'])
     cited={(h['file'],core(h.get('piece') or h['excerpt'])) for h in good}
     lines={(h['file'],h['line']) for h in good}
@@ -825,6 +835,10 @@ def rewritten(prev,cur):
 def compare(root,base=None):
     new=contracts(root)
     old=contracts(base) if base else {}
+    table,old_table=policies(root),policies(base) if base else {}
+    # The link to an approved value is judged on its own; it does not change what the rule reads.
+    links,old_links=({k:r.get('policy') for k,r in x.items()} for x in (new,old))
+    new,old=({k:{a:b for a,b in r.items() if a!='policy'} for k,r in x.items()} for x in (new,old))
     out=[]
     # "replaces" renames a rule; the old wording is still checked under the new name.
     pages = {}
@@ -837,7 +851,7 @@ def compare(root,base=None):
     claimed=set()
     for k,r in new.items():
         if r.get('replaces') in old and r['replaces'] not in new and k not in old:
-            claimed.add(r['replaces']); old[k]=old[r['replaces']]
+            claimed.add(r['replaces']); old[k]=old[r['replaces']]; old_links[k]=old_links[r['replaces']]
     for k in sorted(new.keys() | old.keys()):
         was=with_columns(base,old[k]) if k in old else None
         prev=check(base,was) if was else None
@@ -875,7 +889,9 @@ def compare(root,base=None):
             closed.append(dict(note, lifecycle='cleared' if verified else 'unverified', blocking=False))
         if any(h['blocking'] for h in context) and (not guard or guard['state']=='match'):
             status = 'context_review'
-        out.append(dict(id=k,status=status,before=prev,current=cur,prior_rule_on_current=guard,
+        ruling=policy.judge(links.get(k),table,old_links.get(k),old_table,cur)
+        if ruling and ruling['blocking'] and cur['state']=='match' and status!='context_review' and (not guard or guard['state']=='match'): status='policy'
+        out.append(dict(id=k,policy=ruling,status=status,before=prev,current=cur,prior_rule_on_current=guard,
                         lost=lost,context=context,history=closed,strict=strict,
                         rewritten=rewritten(prev,cur) if prev and cur and old[k]==new[k] else []))
     return out
@@ -910,10 +926,10 @@ def hints(root,base,rows,rules,skipped=None):
     return out
 
 def failing(row):
-    return (not row['current'] or row.get('status')=='context_review' or bool(row.get('strict') and row.get('lost')) or row['current']['state']!='match' or
+    return (bool((row.get('policy') or {}).get('blocking')) or not row['current'] or row.get('status')=='context_review' or bool(row.get('strict') and row.get('lost')) or row['current']['state']!='match' or
             (row['prior_rule_on_current'] or {'state':'match'})['state']!='match')
 
-LABELS=dict(context_review='上下文变化，需人工确认',match='一致',unmapped='存在未登记的同类表述',review='需人工确认',conflict='不一致',introduced='本次变更引入不一致',persists='原有不一致，尚未修复',aligned='已修正为一致',readable='恢复一致',changed_together='各文档已同步更新',reduced='部分文档不再包含该规则，其余一致',removed='规则已删除',contract_changed='规则已变更')
+LABELS=dict(policy='与已批准的标准值不符或标准值变更待确认',context_review='上下文变化，需人工确认',match='一致',unmapped='存在未登记的同类表述',review='需人工确认',conflict='不一致',introduced='本次变更引入不一致',persists='原有不一致，尚未修复',aligned='已修正为一致',readable='恢复一致',changed_together='各文档已同步更新',reduced='部分文档不再包含该规则，其余一致',removed='规则已删除',contract_changed='规则已变更')
 
 def shown(hit):
     """The compared words as the document writes them, for people to read."""
@@ -933,20 +949,31 @@ def explain(row):
         note=''
         if 'note' in h and 'error' in h: note=h['note']
         elif 'error' in h: note='需人工确认'
+        elif any((x['file'],x['line'])==(h['file'],h['line']) for x in (row.get('policy') or {}).get('pending',())): note='**与标准值不符**'
         elif moved: note='本次已更新' if h['file'] in moved else ('本次未更新' if now['state']!='conflict' else '**疑似遗漏更新**')
         out.append((h,note))
     return out
 
+TRIAL='**试运行模式**：仅提示问题，不阻止合并。'
+
 def cell(text):
     return html.escape(re.sub(r'[`|\r\n]',' ',str(text))[:200])
 
-def summary(rows,maybe=(),info=None):
+def progress(x):
+    return f"{len(x['updated'])} / {len(x['updated'])+len(x['pending'])} 已更新"
+
+def places(x):
+    return '<br>'.join(cell(h['file'])+' 第 '+str(h['line'])+' 行' for h in x['pending']) or '无'
+
+def summary(rows,maybe=(),info=None,trial=False):
     bad=[r for r in rows if failing(r)]
     lines=['## SpecLens 文档检查','',f'共 {len(rows)} 条规则，'+(f'**{len(bad)} 条未通过**' if bad else '全部通过 ✅'),'']
+    if trial: lines+=[TRIAL+(' ⚠️' if bad else ''),'']
     for row in bad:
         guard=row['prior_rule_on_current']
         old=guard and guard['state']!='match' and row['current']['state']=='match'
         lines+=[f"### ❌ {cell((row['current'] or row['before'])['scope'])}：{'规则已变更，但按原规则检查未通过' if old else LABELS[row['status']]}",'']
+        if (row.get('policy') or {}).get('problem'): lines+=[f"标准值 **{cell(row['policy']['raw'])}**：{cell(row['policy']['problem'])}",'']
         if row['current']:
             lines+=['| 文档 | 当前内容 | 状态 |','|---|---|---|']
             for h,note in explain(row):
@@ -954,6 +981,10 @@ def summary(rows,maybe=(),info=None):
                 lines.append(f'| {place} | {cell(shown(h))} | {note} |')
         else: lines.append('本次变更删除了该规则，请确认是否符合预期。')
         lines.append('')
+    ruled=[r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
+    if ruled:
+        lines+=['### ⚠️ 标准值变更（请负责人确认）','','| 标准值 | 原值 | 新值 | 变更原因 | 负责人 | 文档进度 | 待更新的文档 |','|---|---|---|---|---|---|---|']
+        lines+=[f"| {cell(x['name'])} | {cell(x['before'])} | {cell(x['raw'])} | {cell(x['reason'] or '未填写')} | {cell(x['owner'] or '未填写')} | {progress(x)} | {places(x)} |" for x in ruled]+['']
     context=[(r,h) for r in rows for h in r.get('context',())]
     if context:
         lines+=['### ⚠️ 上下文变化','','| 规则 | 位置 | 处理 | 证据 |','|---|---|---|---|']
@@ -982,13 +1013,19 @@ def summary(rows,maybe=(),info=None):
     if good:
         lines+=['<details><summary>已通过的规则</summary>','']+[f"- {cell(r['current']['scope'])}：{LABELS[r['status']]}" for r in good]+['','</details>','']
     if info: lines+=['<details><summary>本次检查范围</summary>','']+[f'- {cell(x)}' for x in info]+['','</details>','']
-    lines.append('检查范围仅限已登记的规则；不判断哪一处正确，也不核对线上产品的实际配置。')
+    lines.append('检查范围仅限已登记的规则；未登记标准值的规则不判断哪一处正确。不核对线上产品的实际配置。')
     return '\n'.join(lines)+'\n'
 
-def annotations(rows,maybe=()):
+def annotations(rows,maybe=(),trial=False):
+    out=marks(rows,maybe)
+    return (re.sub('^::error','::warning',x) for x in out) if trial else out
+
+def marks(rows,maybe=()):
     """GitHub shows these next to the changed lines. Document text is escaped so it cannot issue commands."""
     esc=lambda t:str(t).replace('%','%25').replace('\r','%0D').replace('\n','%0A')
     prop=lambda t:esc(t).replace(':','%3A').replace(',','%2C')
+    for x in (r['policy'] for r in rows if (r.get('policy') or {}).get('changed')):
+        yield f"::{'error' if x['blocking'] else 'warning'} file={policy.FILE},line=1,title={prop('SpecLens：标准值变更，请负责人确认')}::{esc(x['problem'] or x['name']+'由 '+x['before']+' 改为 '+x['raw']+'。原因：'+x['reason'])}"
     for row in rows:
         for h in row.get('context',()):
             level = 'error' if h['blocking'] else 'warning'
@@ -1000,6 +1037,9 @@ def annotations(rows,maybe=()):
         for h,note in hits:
             if same and 'value' in h and any('error' in x and 'note' not in x for x,_ in hits): continue  # only point at the page in doubt
             if not PATH.fullmatch(h['file']): continue
+            if row['status']=='policy':
+                if note=='**与标准值不符**': yield f"::error file={prop(h['file'])},line={h['line']},title={prop('SpecLens：'+name+' 与标准值不符')}::{esc('此处为 '+h['raw']+'，标准值为 '+row['policy']['raw'])}"
+                continue
             rest='；'.join(f"{x['file']} 中为 {shown(x)}" for x,_ in hits if x is not h)
             text=f"此处为 {shown(h)}，{rest}" if 'error' not in h else shown(h)
             yield f"::{'notice' if h.get('note')=='未找到对应语句' else 'error'} file={prop(h['file'])},line={h.get('line',1)},title={prop('SpecLens：'+name+' '+note.strip('*'))}::{esc(text)}"
@@ -1009,13 +1049,13 @@ def annotations(rows,maybe=()):
     for h in maybe:
         if PATH.fullmatch(h['file']): yield f"::warning file={prop(h['file'])},line={h['line']},title={prop('SpecLens：疑似与“'+h['rule']+'”相关')}::{esc('此处为 '+h['raw']+'，其他文档中为 '+h['expected']+'。如指同一项规则，请统一数值')}"
 
-def report(rows,maybe=(),info=()):
+def report(rows,maybe=(),info=(),trial=False):
     e=lambda v:html.escape(str(v))
     parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}section.bad{border-color:#c45b31}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}h2{margin:0 0 8px;font-size:20px}.miss{background:#fbe6df}.miss b{color:#a63f17}summary{cursor:pointer}small{color:#47657a}</style><h1>SpecLens 文档检查</h1>']
-    parts.append(f'<p>共 {len(rows)} 条规则，{sum(map(failing,rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>')
+    parts.append(f'<p>共 {len(rows)} 条规则，{sum(map(failing,rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'+('<p><b>试运行模式</b>：仅提示问题，不阻止合并。</p>' if trial else ''))
     parts.append('<section><h2>产品规则覆盖情况</h2><p>每行列出登记来源。提示和未登记内容仍需单独查看。</p>'
                  '<table style="width:100%;text-align:left;overflow-wrap:anywhere">'
-                 '<thead><tr><th>产品规则</th><th>来源与原值</th><th>检查结果</th></tr></thead><tbody>')
+                 '<thead><tr><th>产品规则</th><th>标准值</th><th>来源与原值</th><th>检查结果</th></tr></thead><tbody>')
     for row in rows:
         current = row['current']
         facts = []
@@ -1023,11 +1063,20 @@ def report(rows,maybe=(),info=()):
             facts.append(f"{e(h['file'])} · {e(h.get('raw', '未核实'))}")
         title = e((current or row['before'])['scope'])
         result = '需复核' if failing(row) else '有提示' if row.get('hints') or row.get('context') or row.get('lost') or row.get('rewritten') else LABELS[row['status']]
-        parts.append(f"<tr><td>{title}</td><td>{'<br>'.join(facts) or '规则已删除'}</td><td>{e(result)}</td></tr>")
+        parts.append(f"<tr><td>{title}</td><td>{e((row.get('policy') or {}).get('raw') or '未登记')}</td><td>{'<br>'.join(facts) or '规则已删除'}</td><td>{e(result)}</td></tr>")
     parts.append('</tbody></table></section>')
     labels=dict(match='相符',unmapped='发现规则未覆盖的同类说法',review='证据不足或单位不可比',conflict='冲突',introduced='本次引入冲突',persists='仍有冲突',aligned='已对齐',readable='恢复可读并相符',changed_together='两边同步更新',reduced='部分文档不再包含',removed='删除规则，无法复核',contract_changed='规则已改变，需核对范围')
+    ruled=[r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
+    if ruled:
+        parts.append('<section style="border-color:#d99a00"><h2>标准值变更（请负责人确认）</h2>')
+        for x in ruled:
+            parts.append(f"<p><b>{e(x['name'])}</b>：{e(x['before'])} → {e(x['raw'])}<br>变更原因：{e(x['reason'] or '未填写')} · 负责人：{e(x['owner'] or '未填写')}<br>文档进度：{progress(x)}</p><article>")
+            parts+=[f"<div class='miss'><small>{e(h['file'])} 第 {h['line']} 行 · <b>待更新</b></small><br>当前为 {e(h['raw'])}</div>" for h in x['pending']]
+            parts.append('</article>')
+        parts.append('</section>')
     for row in rows:
         parts.append(f"""<section class="{'bad' if failing(row) else ''}"><h2>{e((row['current'] or row['before'])['scope'])}：{LABELS[row['status']]}</h2>""")
+        if (row.get('policy') or {}).get('problem'): parts.append(f"<p><b>标准值 {e(row['policy']['raw'])}</b> {e(row['policy']['problem'])}</p>")
         for h in row.get('context',()):
             level = '需复核' if h['blocking'] else '提示'
             parts.append(f"<p><b>{level}</b> {e(h['file'])} 第 {h['line']} 行 · {e(context_label(h))}</p>")
@@ -1038,7 +1087,7 @@ def report(rows,maybe=(),info=()):
                 notes={(h['file'],h.get('line')):note.strip('*') for h,note in explain(row)} if key=='current' and failing(row) else {}
                 for h in result['evidence']:
                     note=notes.get((h['file'],h.get('line')),'')
-                    parts.append(f"""<div{' class="miss"' if '漏' in note else ''}><small>{e(h['file'])} 第 {e(h.get('line','?'))} 行{' · <b>'+e(note)+'</b>' if note else ''}</small><br>{e(' — '.join(x for x in (h.get('excerpt'),h.get('error')) if x))}</div>""")
+                    parts.append(f"""<div{' class="miss"' if '漏' in note or '不符' in note else ''}><small>{e(h['file'])} 第 {e(h.get('line','?'))} 行{' · <b>'+e(note)+'</b>' if note else ''}</small><br>{e(' — '.join(x for x in (h.get('excerpt'),h.get('error')) if x))}</div>""")
                 parts.append('</article></details>')
         parts.append('</section>')
     again=[(r,h) for r in rows if not failing(r) for h in r.get('rewritten',())]
@@ -1079,17 +1128,23 @@ def main():
             for h in r['history']:
                 outcome = '本次未再检出' if h['lifecycle']=='cleared' else '缺少可比证据'
                 info.append(f"{r['id']} · {outcome} · 基线 {h['file']} 第 {h['line']} 行 · {h['fingerprint']}")
-        msg=summary(rows,maybe,info)
+        quiet=trial(args.root.resolve(),args.base.resolve() if args.base else None)
+        table=policies(args.root.resolve())
+        loose=sorted(set(table)-{r.get('policy') for r in rules.values()})
+        info.append(f"已对照标准值的规则 {sum(1 for r in rules.values() if r.get('policy'))} 条，未对照 {sum(1 for r in rules.values() if not r.get('policy'))} 条")
+        if loose: info.append('未关联任何规则的标准值：'+'、'.join(table[k]['name'] for k in loose))
+        if not quiet and json.loads(read(args.root.resolve(),'speclens.json')).get('mode')=='trial': info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
+        msg=summary(rows,maybe,info,quiet)
         (args.out/'report.md').write_text(msg,encoding='utf8')
-        (args.out/'report.html').write_text(report(rows,maybe,info),encoding='utf8')
+        (args.out/'report.html').write_text(report(rows,maybe,info,quiet),encoding='utf8')
         (args.out/'report.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf8')
-        (args.out/'coverage.json').write_text(json.dumps(dict(compared=bool(args.base),rules=len(rules),files=sorted(files),skipped=[dict(file=a,reason=b) for a,b in skipped],reduced=[dict(h,rule=r['id']) for r in rows for h in r['lost']]),ensure_ascii=False,indent=2),encoding='utf8')
+        (args.out/'coverage.json').write_text(json.dumps(dict(compared=bool(args.base),enforced=not quiet,rules=len(rules),files=sorted(files),skipped=[dict(file=a,reason=b) for a,b in skipped],reduced=[dict(h,rule=r['id']) for r in rows for h in r['lost']]),ensure_ascii=False,indent=2),encoding='utf8')
         if args.summary:
             with args.summary.open('a',encoding='utf8') as f: f.write(msg)
         sys.stdout.reconfigure(encoding='utf8')
         print(msg)
-        if os.environ.get('GITHUB_ACTIONS')=='true': print('\n'.join(annotations(rows,maybe)))
-        return int(any(map(failing,rows)))
+        if os.environ.get('GITHUB_ACTIONS')=='true': print('\n'.join(annotations(rows,maybe,quiet)))
+        return int(any(map(failing,rows)) and not quiet)
     except (ValueError,KeyError,TypeError,OSError,AttributeError) as exc:
         print('SpecLens configuration/input error:',type(exc).__name__,exc,file=sys.stderr)
         return 2

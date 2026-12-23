@@ -29,6 +29,12 @@ Use the per-rule blocking flag in report.json for automation. The current state 
 
 Standard mode flags changed scope for review and can block conflicting corrections or expired terms. Strict mode also blocks detected context changes and coverage loss. Set the top-level mode to `strict` to enable it. Neither mode verifies the live product.
 
+## Approved values
+
+Comparing documents with each other cannot catch a mistake made in all of them at once. An optional `policies.json` records values confirmed by an owner, and a rule links to one with `"policy": "pro-storage"`. The check then fails when documents agree with each other but not with the approved value. Changing an approved value requires a new `reason`, and the report lists the documents that still need an update. The program does not verify that the value is right or that anybody approved it; enforce that with CODEOWNERS and required reviews.
+
+Set the mode to `trial` to receive full reports without blocking merges. The setting takes effect only after it has been merged.
+
 ## Evidence and limits
 
 The original evaluation used historical changes and synthetic mutations. The [Chinese README](README.md) identifies the measured revision and denominators. The newer context checks have local regression tests. Their real-world recall is unknown.
