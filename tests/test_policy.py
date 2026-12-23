@@ -73,6 +73,8 @@ class Policy(unittest.TestCase):
         got, _, files = run(everywhere('80 TB')[:2])
         self.assertEqual(got, 'block')
         self.assertEqual(files['report.md'].count('**与标准值不符**'), 2)
+        self.assertIn('与标准值一致', files['report.md'])
+        self.assertNotIn('遗漏更新', files['report.md'])
 
     def test_approved_change(self):
         new = table(value=80, reason='专业版扩容')

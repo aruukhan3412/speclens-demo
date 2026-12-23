@@ -950,6 +950,7 @@ def explain(row):
         if 'note' in h and 'error' in h: note=h['note']
         elif 'error' in h: note='需人工确认'
         elif any((x['file'],x['line'])==(h['file'],h['line']) for x in (row.get('policy') or {}).get('pending',())): note='**与标准值不符**'
+        elif row.get('policy') and not row['policy']['changed'] and row['policy']['pending']: note='与标准值一致'
         elif moved: note='本次已更新' if h['file'] in moved else ('本次未更新' if now['state']!='conflict' else '**疑似遗漏更新**')
         out.append((h,note))
     return out
