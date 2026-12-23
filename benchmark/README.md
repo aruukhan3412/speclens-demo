@@ -19,6 +19,7 @@ python ../benchmark/inject.py col_rules-h2.json work_h2
 | --- | --- |
 | `rules-h1.json`、`rules-h2.json` | 两段历史的规则，由人工与 AI 共同选定，仅涵盖价格、额度与期限 |
 | `replay.py` | 逐次应用真实变更并检查，输出每次状态变化 |
+| `replay_ci.py` | 以与持续集成相同的完整流程（含用词与上下文检查）逐次回放，可分段运行 |
 | `inject.py` | 对每处已登记的数值制造错误或无害改动，统计结果 |
 
 `replay.py` 的输出中，`now` 为 `review` 或 `conflict` 表示阻止，`NEW` 表示新增内容提示，`WORDS` 表示用词变化提示。首次运行需按需下载历史文件，耗时较长。
