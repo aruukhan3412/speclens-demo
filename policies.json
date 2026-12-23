@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "policies": [
+    {
+      "id": "pro-storage",
+      "name": "专业版最大磁盘",
+      "value": 60,
+      "unit": "TB",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "free-storage",
+      "name": "免费版最大磁盘",
+      "value": 2,
+      "unit": "GB",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-traffic",
+      "name": "专业版每月流量",
+      "value": 250,
+      "unit": "GB",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "free-traffic",
+      "name": "免费版每月流量",
+      "value": 5,
+      "unit": "GB",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-backup",
+      "name": "专业版备份保留",
+      "value": 7,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-price",
+      "name": "专业版每月价格",
+      "value": 99,
+      "unit": "元",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    }
+  ]
+}

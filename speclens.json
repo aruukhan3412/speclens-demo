@@ -4,6 +4,7 @@
     {
       "id": "rule-1",
       "scope": "最大磁盘 · 专业版",
+      "policy": "pro-storage",
       "sources": [
         {
           "file": "docs/pricing.md",
@@ -26,6 +27,7 @@
     {
       "id": "rule-2",
       "scope": "最大磁盘 · 免费版",
+      "policy": "free-storage",
       "sources": [
         {
           "file": "docs/pricing.md",
@@ -43,6 +45,7 @@
     {
       "id": "rule-3",
       "scope": "每月流量 · 专业版",
+      "policy": "pro-traffic",
       "sources": [
         {
           "file": "docs/pricing.md",
@@ -60,6 +63,7 @@
     {
       "id": "rule-4",
       "scope": "每月流量 · 免费版",
+      "policy": "free-traffic",
       "sources": [
         {
           "file": "docs/pricing.md",
@@ -77,6 +81,7 @@
     {
       "id": "rule-5",
       "scope": "备份保留 · 专业版",
+      "policy": "pro-backup",
       "sources": [
         {
           "file": "docs/pricing.md",
@@ -88,6 +93,19 @@
           "file": "docs/backup.md",
           "line": "专业版每天自动备份，备份保留 {value} 小时",
           "unit": "h"
+        }
+      ]
+    },
+    {
+      "id": "rule-6",
+      "scope": "每月价格 · 专业版",
+      "policy": "pro-price",
+      "sources": [
+        {
+          "file": "docs/pricing.md",
+          "line": "| 每月价格 | {_} 元 | {value} 元 |",
+          "unit": "元",
+          "column": "专业版"
         }
       ]
     }
