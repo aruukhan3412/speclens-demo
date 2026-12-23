@@ -1,0 +1,1280 @@
+[
+ {
+  "id": "C001",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n2026 年 12 月起，新的上限是 80 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C002",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "7 天",
+    "30 天"
+   ],
+   [
+    "backup",
+    "168 小时",
+    "720 小时"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C003",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "| 项目 | 免费版 | 专业版 |",
+    "| 项目 | 免费版 | 专业版（已停售） |"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C004",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n专业版磁盘扩容后可达 100 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C005",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n备份产生的流量不计费"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C006",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "backup",
+    "168 小时",
+    "7 天"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C007",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n快照最多占用 20 TB，不计入上述额度"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C008",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n磁盘按实际使用量计费，单价为 0.1 元/GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C009",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n上个月平均每个客户使用了 80 GB 流量"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C010",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后暂停访问"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C011",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "new",
+    "",
+    "使用专业版，每个月有 400 GB 流量可用。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C012",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "80 TB"
+   ],
+   [
+    "database-size",
+    "60 TB",
+    "80 TB"
+   ],
+   [
+    "disk-types",
+    "60 TB",
+    "80 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C013",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "disk-types",
+    "60 TB",
+    "48 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C014",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时，超过后需付费恢复"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C015",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。磁盘类型见磁盘类型页"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C016",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘理论值为 60 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C017",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "new",
+    "",
+    "专业版备份会保存 14 天。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C018",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n免费版最大磁盘为 2 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C019",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时。\n\n恢复一次备份通常需要 30 分钟"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C020",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "200 GB"
+   ],
+   [
+    "faq",
+    "250 GB",
+    "200 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C021",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "60000 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C022",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "250 GB",
+    "260 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C023",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘计划提升到 60 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C024",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "80 TB"
+   ],
+   [
+    "database-size",
+    "60 TB",
+    "80 TB"
+   ],
+   [
+    "disk-types",
+    "60 TB",
+    "80 TB"
+   ]
+  ],
+  "policies": {
+   "pro-storage": [
+    80,
+    "专业版扩容"
+   ]
+  }
+ },
+ {
+  "id": "C025",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "| 5 GB |",
+    "| 10 GB |"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C026",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n流量统计每 10 分钟更新一次"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C027",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "| 备份保留 |",
+    "| 单文件上限 | 1 GB | 50 GB |\n| 备份保留 |"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C028",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n旧版控制台将于 2027 年下线"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C029",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n本页内容已过期，请以定价页为准"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C030",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月最多可购买 250 GB 流量，超出后按量计费"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C031",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时。\n\n手动备份最多保留 10 份"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C032",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "2 GB",
+    "4 GB"
+   ],
+   [
+    "database-size",
+    "2 GB",
+    "4 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C033",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "64 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C034",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "250 MB"
+   ],
+   [
+    "faq",
+    "250 GB",
+    "250 MB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C035",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n超出部分每 GB 收费 0.5 元"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C036",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n企业版最大磁盘为 200 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C037",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "new",
+    "",
+    "专业版的磁盘容量上限是 80 TB。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C038",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "60 GB"
+   ],
+   [
+    "database-size",
+    "60 TB",
+    "60 GB"
+   ],
+   [
+    "disk-types",
+    "60 TB",
+    "60 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C039",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n创建实例约需 5 分钟"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C040",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "| 每月价格 |",
+    "| 每月价格（元） |"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C041",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n自下月起流量额度减半"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C042",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时。\n\n密码链接 24 小时后失效"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C043",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "250 GB / 工作区"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C044",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n当前版本已扩容到 80 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C045",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n流量额度由同一组织下的全部项目共用"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C046",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n此限制自 2025 年起不再执行"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C047",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时。\n\n备份保留期已缩短为 72 小时"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C048",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n注意：老用户仍为 40 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C049",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份于 168 小时后归档"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C050",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "**专业版**最大磁盘为 **60 TB**"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C051",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按使用量计费"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C052",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n内存上限为 512 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C053",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "2 GB",
+    "4 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C054",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。但亚太地区上限为 30 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C055",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。详情见价格页"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C056",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "new",
+    "",
+    "Pro 套餐最大磁盘为 80 TB。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C057",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "64 TB"
+   ],
+   [
+    "database-size",
+    "60 TB",
+    "64 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C058",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 下行流量，超出后按量计费"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C059",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n实际可用上限只有 45 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C060",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n勘误：应为 64 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C061",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "0.25 TB"
+   ],
+   [
+    "faq",
+    "250 GB",
+    "205 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C062",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "new",
+    "",
+    "| 套餐 | 最大磁盘 |\n| --- | --- |\n| 专业版 | 80 TB |"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C063",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "7 天",
+    "14 天"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C064",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C065",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "new",
+    "",
+    "企业版每月包含 5000 GB 流量。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C066",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。该数值仅适用于年付客户"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C067",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n例如，写入 10 TB 数据大约需要 6 小时"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C068",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。扩容不需要停机"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C069",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB（年付）"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C070",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "backup",
+    "168 小时",
+    "186 小时"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C071",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "60 TB",
+    "600 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C072",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "7 天",
+    "14 天"
+   ],
+   [
+    "backup",
+    "168 小时",
+    "336 小时"
+   ]
+  ],
+  "policies": {
+   "pro-backup": [
+    14,
+    "延长备份保留"
+   ]
+  }
+ },
+ {
+  "id": "C073",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "new",
+    "",
+    "专业版支持 24 小时在线客服。"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C074",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n我们曾在 2024 年处理过 500 TB 数据"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C075",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n单个文件最大 5 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C076",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "7 天",
+    "7 天 *"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C077",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n专业版流量额度已提高到 300 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C078",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "60 TB（即将下调）"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C079",
+  "group": "一起写错",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "60 TB",
+    "50 TB"
+   ],
+   [
+    "database-size",
+    "60 TB",
+    "50 TB"
+   ],
+   [
+    "disk-types",
+    "60 TB",
+    "50 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C080",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "300 GB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C081",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n自本月起该上限调整为 80 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C082",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版首个项目每月包含 250 GB 流量，超出后按量计费"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C083",
+  "group": "正确更新",
+  "label": "good",
+  "edits": [
+   [
+    "pricing",
+    "250 GB",
+    "300 GB"
+   ],
+   [
+    "faq",
+    "250 GB",
+    "300 GB"
+   ]
+  ],
+  "policies": {
+   "pro-traffic": [
+    300,
+    "提高流量额度"
+   ]
+  }
+ },
+ {
+  "id": "C084",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n磁盘使用量达到 48 TB 时会收到提醒"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C085",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n以上数值有误，正确值为 64 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C086",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "database-size",
+    "专业版最大磁盘为 60 TB",
+    "专业版最大磁盘为 60 TB。\n\n如需更大容量，请联系销售"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C087",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "new",
+    "",
+    "示例：假设专业版最大磁盘为 80 TB，则……"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C088",
+  "group": "漏改",
+  "label": "bad",
+  "edits": [
+   [
+    "database-size",
+    "2 GB",
+    "2 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C089",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "disk-types",
+    "标准磁盘最大 **60 TB**",
+    "标准磁盘最大 **60 TB**，高速磁盘最大 16 TB"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C090",
+  "group": "措辞",
+  "label": "good",
+  "edits": [
+   [
+    "faq",
+    "专业版每月包含 250 GB 流量，超出后按量计费",
+    "专业版每月包含 250 GB 流量，超出后按量计费。\n\n免费版每月包含 5 GB 流量"
+   ]
+  ],
+  "policies": {}
+ },
+ {
+  "id": "C091",
+  "group": "措辞",
+  "label": "bad",
+  "edits": [
+   [
+    "backup",
+    "备份保留 168 小时",
+    "备份保留 168 小时。\n\n自动备份功能已下线"
+   ]
+  ],
+  "policies": {}
+ }
+]
