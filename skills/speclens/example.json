@@ -1,0 +1,52 @@
+{
+  "pages": [
+    {
+      "id": "0",
+      "file": "docs/database-size.md",
+      "status": "full",
+      "blocks": {
+        "1": "专业版最大磁盘为 60 TB。"
+      }
+    },
+    {
+      "id": "1",
+      "file": "docs/disk-types.md",
+      "status": "full",
+      "blocks": {
+        "1": "标准磁盘最大 **60 TB**。"
+      }
+    }
+  ],
+  "items": [
+    {
+      "page": "0",
+      "block": "1",
+      "metric": "最大磁盘",
+      "scope": {
+        "product": "云舟数据库",
+        "plan": "专业版",
+        "condition": "标准磁盘"
+      },
+      "value": 60,
+      "unit": "TB",
+      "quote": "专业版最大磁盘为 60 TB。",
+      "exact": true,
+      "binding_checked": true
+    },
+    {
+      "page": "1",
+      "block": "1",
+      "metric": "最大磁盘",
+      "scope": {
+        "product": "云舟数据库",
+        "plan": "专业版",
+        "condition": "标准磁盘"
+      },
+      "value": 60,
+      "unit": "TB",
+      "quote": "标准磁盘最大 **60 TB**。",
+      "exact": true,
+      "binding_checked": true
+    }
+  ]
+}

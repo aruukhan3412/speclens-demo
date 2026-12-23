@@ -4,7 +4,7 @@ from collections import Counter
 from decimal import Decimal
 from datetime import date, datetime
 import argparse, difflib, html, json, os, re, sys
-from audit import FACTORS, WORDS
+from audit import FACTORS, WORDS, fingerprint
 import doc_context
 
 PATH=re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
@@ -211,6 +211,11 @@ def headings(raw):
         block=[]
     return out
 
+def row_key(text):
+    text = re.sub(r'[（(](?:现行|当前|current)[）)]$', '', text.strip(), flags=re.I)
+    return words_of({'磁盘上限':'最大磁盘','流量月限额':'每月流量'}.get(text, text))
+
+
 def bound_cell(raw,s,line):
     """Read a table cell by its row name and column heading, so moved columns are followed."""
     old,heads=cells_of(core(line)),headings(raw)
@@ -219,9 +224,9 @@ def bound_cell(raw,s,line):
     out=[]
     for n,t in raw:
         new=cells_of(core(t)) if n in heads else None
-        if new and len(new)>1 and heads[n].count(want)>1 and words_of(new[1])==words_of(old[1]):
+        if new and len(new)>1 and heads[n].count(want)>1 and row_key(new[1])==row_key(old[1]):
             raise ValueError(f'第 {n} 行对应多个同名列“{want}”，无法确定目标值')
-        if not new or len(new)<3 or heads[n].count(want)!=1 or words_of(new[1])!=words_of(old[1]) or not words_of(old[1]): continue
+        if not new or len(new)<3 or heads[n].count(want)!=1 or row_key(new[1])!=row_key(old[1]) or not row_key(old[1]): continue
         i=heads[n].index(want)
         out.append((n,t,clean(new[i]) if i<len(new) else '',clean(old[at])))
     return out
@@ -420,7 +425,7 @@ def shift(line,text,a,b):
     if old['upper'] and not new['upper'] and not new['lower']: why.append('原上限约束未再说明')
     if old['lower'] and not new['lower'] and not new['upper']: why.append('原下限约束未再说明')
     if old['deny'] and not new['deny']: why.append('原否定条件未再说明')
-    charge = r'不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
+    charge = r'超出后(?:免费|不收费|立即封停|停止服务|按小时计费)|不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
     if re.search(charge,text,re.I) and not re.search(charge,line,re.I):
         why.append('计费条件变化')
     if '不足' in text and '不足' not in line: why.append('新增不足条件')
@@ -476,9 +481,9 @@ def same_kind(text,s,line,cell=False):
 def row_likeness(old,new,at=None):
     """Same table row: the same columns, and the same name or otherwise the same cells."""
     if len(old)!=len(new): return 0
-    if words_of(old[1]) and words_of(old[1])==words_of(new[1]): return .9
+    if row_key(old[1]) and row_key(old[1])==row_key(new[1]): return .9
     rest=[re.sub(NUMBER,'#',core(c).replace('{value}','#').replace('{_}','#')) for i,c in enumerate(old) if i>1 and i!=at],[re.sub(NUMBER,'#',core(c)) for i,c in enumerate(new) if i>1 and i!=at]
-    return .7 if set(words_of(old[1]))&set(words_of(new[1])) and [clean(c) for c in rest[0]]==[clean(c) for c in rest[1]] else 0
+    return .7 if set(row_key(old[1]))&set(row_key(new[1])) and [clean(c) for c in rest[0]]==[clean(c) for c in rest[1]] else 0
 
 def reworded(root,rule,s,taken):
     """Find a sentence that was rewritten or moved. Returns every number it may hold, never a guess about which."""
@@ -583,7 +588,14 @@ def newcomers(rule,result,name,fresh,heads=None):
     out=[]
     plan_words=lambda t:(lambda u:set(re.findall(r'[\u3400-\u9fff]',u))|{w for w in words_of(u) if w.isascii()})(UPPER.sub(' ',PLAN_WORD.sub(' ',t)))
     topic,plan_=plan_words(rule['scope']),PLAN_WORD.search(rule['scope'])
-    for n,piece in fresh:
+    def scoped():
+        for n, piece in fresh:
+            if not piece.startswith('|') and len(doc_context.topics(piece)) > 1 and '，' in piece:
+                for clause in doc_context.statements(piece, rule['scope']):
+                    yield n, clause
+            else:
+                yield n, piece
+    for n,piece in scoped():
         if (name,core(piece)) in cited or re.search(r'\bfrom\b.{1,25}\bto\b|从.{1,15}到',piece) and not re.search(CHANGE,piece,re.I): continue
         top=None
         b=cells_of(piece)
@@ -618,7 +630,10 @@ def newcomers(rule,result,name,fresh,heads=None):
                 if not b and len(topic)>1 and plan_:
                     # The rule's own title names the subject and the plan.
                     for v,x,_,i,j in same_kind(piece,s,'{value} '+str(s['unit'])) if unit_of(s) in FACTORS else ():
-                        if topic<=plan_words(piece) and plan_of(piece,i,j)==(plan_[1] or plan_[2]).casefold(): found.append((.7,v,x,tense(piece,i,j)))
+                        if (topic<=plan_words(piece) and plan_of(piece,i,j)==(plan_[1] or plan_[2]).casefold()
+                                or doc_context.explicit_match(rule['scope'], piece) and not doc_context.NON_POLICY.search(piece)
+                                and re.search(r'limit|quota|上限|只保存', piece, re.I)):
+                            found.append((.7,v,x,tense(piece,i,j)))
                 found=[f for f in found if f[3]!='past']
                 if found and (top is None or max(found)[0]>top[0]):
                     other=[f for f in found if f[1]!=value]
@@ -724,21 +739,24 @@ def value_key(hit):
 
 def context_changes(prev, cur, page, strict):
     """Review changed context, without treating it as a replacement fact."""
-    if not prev or not cur or cur['state'] != 'match':
+    if not cur or cur['state'] != 'match':
         return []
-    prior = {h['file']: h for h in prev['evidence'] if 'value' in h}
+    prior = {h['file']: h for h in (prev or {}).get('evidence', []) if 'value' in h}
     results = []
     for hit in cur['evidence']:
         name = hit['file']
-        if 'value' not in hit or name not in prior:
+        if 'value' not in hit:
             continue
-        for note in doc_context.changes(page(False, name), page(True, name),
-                                        prior[name], hit, cur['scope']):
-            text = core(note['text'])
+        for note in doc_context.changes(page(False, name) if name in prior else None, page(True, name),
+                                        prior.get(name), hit, cur['scope']):
+            text = digits(core(note['text']))
             correction = equivalent = False
-            if not note['removed'] and doc_context.CORRECTION.search(text):
+            if not note['removed'] and doc_context.assertion(text):
                 for m in re.finditer(NUMBER, text):
                     unit = UNIT_WORD.match(text[m.end():])
+                    effective = re.search(r'(?:将于|自|从)\s*(20\d\d)\s*年', text[:m.start()])
+                    if effective and int(effective[1]) > date.today().year:
+                        continue
                     if not unit or tense(text, *m.span()):
                         continue
                     factor = FACTORS.get(WORDS.get(unit[1], unit[1]))
@@ -753,6 +771,12 @@ def context_changes(prev, cur, page, strict):
                     and not any(find_all(text, group) for group in (BASIS, LIMITS, PERIODS))
                     and not DENY.search(text) and len(re.findall(NUMBER, text)) == 1):
                 continue
+            if not correction and not expired and not note['removed'] and not doc_context.LIMIT.search(text):
+                if any(tense(text, *m.span()) == 'past' for m in re.finditer(NUMBER, text)):
+                    continue
+            if not (correction or expired) and note['lifecycle'] in ('persistent','observed'):
+                continue
+            note['fingerprint'] = fingerprint([cur['scope'], name, note['kind'], text])
             note['blocking'] = bool(strict or correction or expired)
             note['reason'] = ('附近存在不同数值的更正' if correction else
                               '条款可能已失效' if expired else '适用范围可能变化')
@@ -761,7 +785,7 @@ def context_changes(prev, cur, page, strict):
 
 
 def context_label(note):
-    action = '已移除' if note['removed'] else '已变化'
+    action = dict(persistent='仍未解决', observed='当前发现', introduced='新增', removed='已移除')[note['lifecycle']]
     return (f"{note['kind']}{action}，{note['reason']}（第 {note['reference']} 行，"
             f"{note['raw']}）：{note['text']}")
 
@@ -840,10 +864,19 @@ def compare(root,base=None):
             if cur['state']=='match' and status!='contract_changed': lost=[h for h in lost if h['file'] not in {x['file'] for x in cur['evidence'] if 'value' in x}] if len([x for x in cur['evidence'] if 'value' in x])<len([x for x in prev['evidence'] if 'value' in x]) else []
         strict = bool(new.get(k,{}).get('strict') or old.get(k,{}).get('strict'))
         context = context_changes(prev,cur,page,strict)
+        prior_findings = context_changes(None, prev, lambda _, name: page(False, name), False) if prev else []
+        active = {n['fingerprint'] for n in context if n['blocking']}
+        closed = []
+        for note in prior_findings:
+            if note['fingerprint'] in active:
+                continue
+            verified = (cur and cur['state']=='match' and status!='contract_changed'
+                        and any(h['file']==note['file'] and 'value' in h for h in cur['evidence']))
+            closed.append(dict(note, lifecycle='cleared' if verified else 'unverified', blocking=False))
         if any(h['blocking'] for h in context) and (not guard or guard['state']=='match'):
             status = 'context_review'
         out.append(dict(id=k,status=status,before=prev,current=cur,prior_rule_on_current=guard,
-                        lost=lost,context=context,strict=strict,
+                        lost=lost,context=context,history=closed,strict=strict,
                         rewritten=rewritten(prev,cur) if prev and cur and old[k]==new[k] else []))
     return out
 
@@ -980,6 +1013,18 @@ def report(rows,maybe=(),info=()):
     e=lambda v:html.escape(str(v))
     parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}section.bad{border-color:#c45b31}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}h2{margin:0 0 8px;font-size:20px}.miss{background:#fbe6df}.miss b{color:#a63f17}summary{cursor:pointer}small{color:#47657a}</style><h1>SpecLens 文档检查</h1>']
     parts.append(f'<p>共 {len(rows)} 条规则，{sum(map(failing,rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>')
+    parts.append('<section><h2>产品规则覆盖情况</h2><p>每行列出登记来源。提示和未登记内容仍需单独查看。</p>'
+                 '<table style="width:100%;text-align:left;overflow-wrap:anywhere">'
+                 '<thead><tr><th>产品规则</th><th>来源与原值</th><th>检查结果</th></tr></thead><tbody>')
+    for row in rows:
+        current = row['current']
+        facts = []
+        for h in (current or {}).get('evidence', []):
+            facts.append(f"{e(h['file'])} · {e(h.get('raw', '未核实'))}")
+        title = e((current or row['before'])['scope'])
+        result = '需复核' if failing(row) else '有提示' if row.get('hints') or row.get('context') or row.get('lost') or row.get('rewritten') else LABELS[row['status']]
+        parts.append(f"<tr><td>{title}</td><td>{'<br>'.join(facts) or '规则已删除'}</td><td>{e(result)}</td></tr>")
+    parts.append('</tbody></table></section>')
     labels=dict(match='相符',unmapped='发现规则未覆盖的同类说法',review='证据不足或单位不可比',conflict='冲突',introduced='本次引入冲突',persists='仍有冲突',aligned='已对齐',readable='恢复可读并相符',changed_together='两边同步更新',reduced='部分文档不再包含',removed='删除规则，无法复核',contract_changed='规则已改变，需核对范围')
     for row in rows:
         parts.append(f"""<section class="{'bad' if failing(row) else ''}"><h2>{e((row['current'] or row['before'])['scope'])}：{LABELS[row['status']]}</h2>""")
@@ -1030,6 +1075,10 @@ def main():
         info+=[f'未检查 {name}：{why}' for name,why in skipped]
         for r in rows: r['hints']=[h for h in maybe if h['id']==r['id']]
         for r in rows: r['blocking']=failing(r)
+        for r in rows:
+            for h in r['history']:
+                outcome = '本次未再检出' if h['lifecycle']=='cleared' else '缺少可比证据'
+                info.append(f"{r['id']} · {outcome} · 基线 {h['file']} 第 {h['line']} 行 · {h['fingerprint']}")
         msg=summary(rows,maybe,info)
         (args.out/'report.md').write_text(msg,encoding='utf8')
         (args.out/'report.html').write_text(report(rows,maybe,info),encoding='utf8')

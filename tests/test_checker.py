@@ -25,7 +25,7 @@ class Checker(unittest.TestCase):
     def test_no_silent_pass_and_no_wrong_stop(self):
         for i,(kind,edits) in enumerate(fourth,1):
             with self.subTest(number=i,edits=edits):
-                self.assertIn(run(edits)[0],('block','warn','input') if kind=='bad' else ('pass','warn'))
+                self.assertIn(run(edits)[0],('block','warn') if kind=='bad' else ('pass','warn'))
     def test_strict_mode_blocks_smaller_coverage(self):
         for edits in ([('@delete','disk-types','')],[db('本页只讨论容量')],[('@config','删除一处来源','')]):
             with self.subTest(edits=edits): self.assertEqual(run(edits,strict=True)[0],'block')

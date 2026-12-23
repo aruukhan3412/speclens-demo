@@ -3,7 +3,7 @@ import re
 from bisect import bisect_left
 
 HEADING = re.compile(r'^(#{1,6})\s+(.+?)\s*#*$')
-EXPIRED = re.compile(r'已终止|不再有效|不再适用|废止|失效|作废|已过时|已取消|已停用|已停售|仅供存档|'
+EXPIRED = re.compile(r'已撤销|不再生效|不再执行|已终止|不再有效|不再适用|废止|失效|作废|已过时|已取消|已停用|已停售|仅供存档|'
                      r'\b(?:obsolete|deprecated|expired|withdrawn|discontinued)\b', re.I)
 LIMIT = re.compile(r'仅面向|仅限|只限|只适用|仅适用|不适用|限于|旧版|旧价格|历史(?!账单)|生效|截止|截至|'
                    r'之前|年[起前]|每[名个位]?(?:日|天|月|年|项目|实例|账户|用户|团队|组织|成员|工作区|设备)|'
@@ -18,6 +18,13 @@ TOPICS = (r'流量|带宽|\b(?:traffic|bandwidth|transfer)\b',
           r'磁盘|存储|空间|\b(?:storage|disk)\b',
           r'备份|保留|\b(?:backup|retention)\b',
           r'价格|费用|月费|\b(?:pricing|price|fees?)\b')
+
+
+def explicit_match(scope, text):
+    if not topics(scope) & topics(text):
+        return False
+    return any(re.search(p, scope, re.I) and re.search(p, text, re.I)
+               for p in (r'专业版|\bpro\b', r'免费版|\bfree\b', r'企业版|\benterprise\b', r'团队版|\bteam\b'))
 
 
 def relevant(scope, text):
@@ -38,7 +45,7 @@ def relevant(scope, text):
 
 
 def expired(text):
-    for clause in re.split(r'[，,。；;！？]', text):
+    for clause in re.split(r'[，,。；;！？：:]', text):
         if re.search(r'密码|链接|验证码|\b(?:password|link|token)\b', clause, re.I):
             continue
         claim = re.sub(r'(?:尚未|并未|没有|未|不会|并非|不是)\s*(?:已|被)?(?:失效|废止|过时|取消|停用|终止|作废)'
@@ -53,15 +60,59 @@ SENTENCE = re.compile(r'(?<=[。！？])|(?<=[.!?])\s+')
 EXAMPLE = re.compile(r'^(?:本套餐实际)?(?:示例|举例|例如|example\b|for example\b)', re.I)
 
 
-def statements(raw):
-    """Keep a second plan's independent correction out of the first plan's evidence."""
+# A number belongs to a particular measure, not just to a physical unit.
+NON_POLICY = re.compile(
+    r'示例|例如|举例|假设|若|如果|请勿|未改为|并非|已使用|已用|用量|使用了|余额|还剩|剩余|可用空间|附赠|赠送|'
+    r'可存储|个文件|单个文件|未提升|未调整|未增加|'
+    r'\b(?:example|hypothetical|used|usage|remaining|suppose|if|not|bonus)\b', re.I)
+SUBJECT = re.compile(r'条款|规则|本条|该条|此条|上限|额度|限制|套餐|本表|上表|此处|'
+                     r'\b(?:policy|limit|rule|quota|plan)\b', re.I)
+ASSERTION = re.compile(
+    r'当前上限|实际上限|最大磁盘|(?:磁盘|存储|流量)(?:上限|限额|额度)|每月流量|'
+    r'\b(?:storage|disk|traffic|retention)\b.{0,30}\b(?:limit|capped|quota|is)\b', re.I)
+
+
+def topics(text):
+    return {p for p in TOPICS if re.search(p, text, re.I)}
+
+
+def statements(raw, scope):
+    """Only inherit the topic/plan inside one coordinated sentence."""
     for sentence in SENTENCE.split(raw.lstrip('> ')):
-        if EXAMPLE.match(sentence.strip()):
+        if EXAMPLE.match(sentence.strip()) or '示例' in sentence.replace('并非示例', ''):
             continue
-        for part in re.split(r'[，,；;]\s*(?=(?:免费版|专业版|企业版|团队版|\b(?:free|pro|enterprise|team)\b)'
-                             r'[^,，；;]*(?:不变|保持|改为|增至|现为|降至|unchanged|now|increased))',
-                             sentence, flags=re.I):
-            yield part.strip()
+        subject = plan = ''
+        for part in re.split(r'[；;]|[，,](?!\d|\s*(?:每|按|per\b|仅限|只限|仅适用))', sentence):
+            part = part.strip()
+            if not part or part.startswith('~~'):
+                continue
+            if topics(part):
+                subject = part
+            if PLAN.search(part):
+                plan = part
+            if NON_POLICY.search(part.replace('并非示例', '')) and not expired(part):
+                continue
+            if re.search(r'仅适用|不适用|only applies', part, re.I):
+                yield part
+                continue
+            if subject and topics(scope) and not topics(subject) & topics(scope):
+                continue
+            if not relevant(scope, part):
+                continue
+            if plan and not PLAN.search(part):
+                names = ' '.join(PLAN.findall(plan))
+                if not relevant(scope, names):
+                    continue
+            yield part
+
+
+def policy_expiry(text):
+    return expired(text) and (SUBJECT.search(text) or topics(text) or re.search(r'免费版|专业版|企业版|团队版', text))
+
+
+def assertion(text):
+    return bool((CORRECTION.search(text) or ASSERTION.search(text))
+                and re.search(r'\d|[一二三四五六七八九十百]', text))
 
 
 class Page:
@@ -106,7 +157,7 @@ class Page:
         candidates = []
         if not self.lines[i][1].startswith('|'):
             for part in SENTENCE.split(self.lines[i][1])[1:]:
-                if re.search(r'更正|修正|该上限|此上限|本套餐|\b(?:correction|this limit)\b', part, re.I) or expired(part):
+                if ASSERTION.search(part) or re.search(r'更正|修正|该上限|此上限|本套餐|\b(?:correction|this limit)\b', part, re.I) or expired(part):
                     candidates.append(('后文', line, part))
         if start:
             candidates.append(('前文', *self.lines[start-1]))
@@ -116,38 +167,43 @@ class Page:
                 break
             if j > end+1 and n > self.numbers[j-1]+2:
                 break
-            if j > end+1 and n == self.numbers[j-1]+1 and not re.search(r'[。！？.!?]$', candidates[-1][2]):
+            if j > end+1 and n == self.numbers[j-1]+1 and re.search(r'(?:至|为|[:：]|\d|\*|to)\s*$', candidates[-1][2]):
                 label, first, prefix = candidates.pop()
                 raw = prefix + ' ' + raw
                 n = first
             candidates.append(('后文', n, raw))
-            if not re.search(r'说明|如下|更正|注[:：]|上限|(?:至|为)\s*$|[0-9]$|\b(?:note|correction)\b', raw, re.I):
+            if re.search(r'\d\s*(?:[KMGTPE]i?B|小时|天)', raw, re.I) or policy_expiry(raw):
                 break
         for label, n, raw in candidates:
             if raw.startswith(('|', '#', '~~')):
                 continue
-            for text in statements(raw):
+            for text in statements(raw, scope):
                 if not text or text.startswith('~~'):
                     continue
                 intro = APPLIES.search(text) or text.startswith(('注', 'Note', '仅限', '[^'))
                 if label == '前文' and (not intro or re.search(r'该上限|此上限|本套餐|此处|this limit', text, re.I)):
                     continue
-                if not relevant(scope, text) and not re.search(r'不适用|仅适用|only applies', text, re.I):
+                claim = assertion(text)
+                if label == '前文' and not re.search(r'以下|下列|below|following|适用', text, re.I):
                     continue
-                if (CORRECTION.search(text) and re.search(r'\d', text)
-                        or expired(text) or LIMIT.search(text) and intro):
+                if raw.startswith(('注', 'Note')) and not topics(raw) and not SUBJECT.search(raw) and not LIMIT.search(text):
+                    continue
+                if (claim or policy_expiry(text) or LIMIT.search(text) and intro):
                     result.setdefault((label, text), n)
         return result
 
 
 def changes(before, after, old, new, scope):
-    previous = before.around(old['line'], scope)
+    previous = before.around(old['line'], scope) if old else {}
     current = after.around(new['line'], scope)
     for (kind, text), line in current.items():
-        if (kind, text) not in previous:
-            yield dict(file=new['file'], line=line, kind=kind, text=text,
-                       reference=new['line'], raw=new['raw'], removed=False)
+        seen = (kind, text) in previous
+        if seen and not (assertion(text) or policy_expiry(text) or kind == '标题' and expired(text)):
+            continue
+        yield dict(file=new['file'], line=line, kind=kind, text=text,
+                   reference=new['line'], raw=new['raw'], removed=False,
+                   lifecycle='persistent' if seen else 'introduced' if old else 'observed')
     for kind, text in previous:
         if (kind, text) not in current and not any(k == kind and (k, t) not in previous for k, t in current):
             yield dict(file=new['file'], line=new['line'], kind=kind, text=text,
-                       reference=new['line'], raw=new['raw'], removed=True)
+                       reference=new['line'], raw=new['raw'], removed=True, lifecycle='removed')
