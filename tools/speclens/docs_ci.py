@@ -5,6 +5,7 @@ from decimal import Decimal
 from datetime import date, datetime
 import argparse, difflib, html, json, os, re, sys
 from audit import FACTORS, WORDS
+import doc_context
 
 PATH=re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
 DOCS=('.md','.mdx','.txt')
@@ -218,6 +219,8 @@ def bound_cell(raw,s,line):
     out=[]
     for n,t in raw:
         new=cells_of(core(t)) if n in heads else None
+        if new and len(new)>1 and heads[n].count(want)>1 and words_of(new[1])==words_of(old[1]):
+            raise ValueError(f'第 {n} 行对应多个同名列“{want}”，无法确定目标值')
         if not new or len(new)<3 or heads[n].count(want)!=1 or words_of(new[1])!=words_of(old[1]) or not words_of(old[1]): continue
         i=heads[n].index(want)
         if i<len(new): out.append((n,t,clean(new[i]),clean(old[at])))
@@ -286,6 +289,8 @@ def field(root,s):
         now=head[at] if head and at<len(head) else ''
         a,b=PLAN_WORD.search(s['column']),PLAN_WORD.search(now)
         renamed=now if s['column'].casefold() not in head else ''
+        if renamed and doc_context.EXPIRED.search(renamed):
+            raise ValueError(f'表头包含失效声明：{renamed}')
         if head and s['column'].casefold() not in head and a and b and a[0].casefold()!=b[0].casefold():
             raise ValueError(f"表头已变更：原为“{s['column']}”，现为“{now}”")
     if values is not None:
@@ -348,13 +353,17 @@ PERIODS=dict(秒=r'每秒|/\s*秒|/s(?:ec)?\b|per second',分钟=r'每分钟|/\s
     月=r'每个?月|/\s*月|/mo(?:nth)?\b|per month|monthly|\ba month\b',季度=r'每(?:个)?季度?|/\s*季度?|/quarter\b|per quarter|quarterly',年=r'每年|/\s*年|/y(?:ea)?r\b|per year|yearly|annual')
 UPPER=re.compile(r'[≤<＜]|最大|最多|最高|至多|不超过|不得超过|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to)\b',re.I)
 LOWER=re.compile(r'#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',re.I)
-BASIS=dict(用户=r'每(?:个)?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
+BASIS=dict(工作区=r'每(?:个)?工作区|/\s*工作区|(?:per|each|/)\s*workspace\b',
+    设备=r'每(?:台|个)?设备|/\s*设备|(?:per|each|/)\s*device\b',
+    集群=r'每(?:个)?集群|/\s*集群|(?:per|each|/)\s*cluster\b',
+    实例=r'每(?:个)?实例|/\s*实例|(?:per|each|/)\s*instance\b',
+    用户=r'每(?:个)?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
     项目=r'每(?:个)?项目|/\s*项目|(?:per|each|/)\s*project\b',合计=r'共享|共用|合计|总共|\b(?:shared|combined|in total)\b',团队=r'每(?:个)?(?:团队|组织)|/\s*(?:团队|组织)|(?:per|each|/)\s*(?:team|org(?:ani[sz]ation)?)\b',
     地区=r'每(?:个)?(?:地区|区域)|/\s*(?:地区|区域)|(?:per|each|/)\s*region\b',分支=r'每(?:个)?分支|/\s*分支|(?:per|each|/)\s*branch\b')
-LIMITS=dict(约数=r'约|大概|大致|接近|将近|左右|\b(?:about|approximately|approx|roughly|around)\b',地域或对象限制=r'仅限|只限|限于|仅适用|\b(?:only (?:for|in)|limited to customers)\b',
-    除外条件=r'不含|不包括|除外|\b(?:excluding|except|not including)\b',优惠或试用=r'测试期|试用|首月|首年|限时|促销|内测|公测|\b(?:trial|beta|preview|promotion|first month)\b',倍数=r'\d?\s*[倍]|\b(?:twice|double)\b',额外=r'额外|另加|\b(?:additional|extra)\b',期限=r'截至|截止|有效期|\b(?:through|until|expires?)\b[^.;]{0,12}\d{4}')
+LIMITS=dict(约数=r'约|大概|大致|接近|将近|左右|\b(?:about|approximately|approx|roughly|around)\b',地域或对象限制=r'仅限|只限|限于|限首个|仅适用|\b(?:only (?:for|in)|limited to customers)\b',
+    除外条件=r'不含|不包括|除外|\b(?:excluding|except|not including)\b',优惠或试用=r'测试期|试用|首月|首年|限时|促销|含赠送|含赠额|内测|公测|\b(?:trial|beta|preview|promotion|first month)\b',倍数=r'\d?\s*[倍]|\b(?:twice|double)\b',额外=r'额外|另加|\b(?:additional|extra)\b',期限=r'截至|截止|有效期|\b(?:through|until|expires?)\b[^.;]{0,12}\d{4}')
 RANGE=re.compile(r'\d\s*(?:[A-Za-z%]+|小时|天)?\s*(?:[-–—~～至到]|\bto\b)\s*[$€£¥]?\s*$')
-DENY=re.compile(r'不再|并非|不是|取消|暂停|停止|停用|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\b(?:no longer|not)\b',re.I)
+DENY=re.compile(r'不再|并非|不是|取消|暂停|停止|停用|停售|废止|作废|暂不提供|已失效|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\b(?:no longer|not)\b',re.I)
 
 def tense(text,a,b):
     """Whether the words tie this number to an earlier or a later time. The current value gives ''."""
@@ -376,7 +385,7 @@ def sense(text,a,b):
     own=re.split(r'[。；;，,]|\.\s',text[:a])[-1]+' # '+re.split(r'[。；;，,]|\.\s',text[b:])[0]
     find=lambda t,group=PERIODS:{k for k,rx in group.items() if re.search(rx,t,re.I)}
     whole=re.split(r'[。；;]|\.\s',text[:a])[-1]+' # '+re.split(r'[。；;]|\.\s',text[b:])[0]
-    return dict(basis=find(own,BASIS),bases=find(text,BASIS),limits=find(whole,LIMITS),span=bool(RANGE.search(text[:a])),own=find(own),period=find(own) or find(text),upper=bool(UPPER.search(own)),lower=bool(LOWER.search(own)),deny=bool(DENY.search(own)))
+    return dict(basis=find(own,BASIS),bases=find(text,BASIS),limits=find(whole,LIMITS),span=bool(RANGE.search(text[:a])),own=find(own),period=find(own) or find(text),upper=bool(UPPER.search(own)),lower=bool(LOWER.search(own)),deny=bool(DENY.search(own) or doc_context.EXPIRED.search(whole) or '暂不提供' in whole))
 
 def find_all(text,group):
     return {k for k,rx in group.items() if re.search(rx,text,re.I)}
@@ -395,12 +404,22 @@ def shift(line,text,a,b):
     """Say how the meaning changed when the number stayed the same, or ''."""
     at=line.index('{value}')
     old,new=sense(line,at,at+7),sense(text,a,b)
-    say=lambda x:'、'.join('每'+k for k in sorted(x))
+    say=lambda x:'、'.join('共享或合计' if k=='合计' else '每'+k for k in sorted(x))
     why=[]
     if (old['own'] or new['own']) and old['period'] and new['period'] and not old['period']&new['period']:
         why.append(f"{TERMS[0]}由“{say(old['period'])}”变为“{say(new['period'])}”")
     elif new['own']-find_all(line,PERIODS): why.append(f"{TERMS[0]}新增“{say(new['own']-find_all(line,PERIODS))}”")
     if new['basis']-old['bases']: why.append(f"{TERMS[1]}变为“{say(new['basis'])}”")
+    if old['own'] and not new['period']:
+        why.append('原统计周期未再说明')
+    if old['basis'] and not new['bases']: why.append('原计算对象未再说明')
+    if old['upper'] and not new['upper'] and not new['lower']: why.append('原上限约束未再说明')
+    if old['lower'] and not new['lower'] and not new['upper']: why.append('原下限约束未再说明')
+    if old['deny'] and not new['deny']: why.append('原否定条件未再说明')
+    charge = r'不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
+    if re.search(charge,text,re.I) and not re.search(charge,line,re.I):
+        why.append('计费条件变化')
+    if '不足' in text and '不足' not in line: why.append('新增不足条件')
     if new['deny'] and not old['deny']: why.append('出现否定表述')
     if new['lower'] and not old['lower']: why.append('约束由上限变为下限' if old['upper'] else '新增下限约束')
     if new['upper'] and not old['upper']: why.append('约束由下限变为上限' if old['lower'] else '新增上限约束')
@@ -693,11 +712,56 @@ def check(root,rule):
         hits+=extra
     return dict(state=state,scope=rule['scope'],evidence=hits)
 
+def value_key(hit):
+    if 'value' not in hit or hit.get('unit') == 'enum':
+        return hit.get('value')
+    return Decimal(hit['value'])
+
+
+def context_changes(prev, cur, page, strict):
+    """Review changed context, without treating it as a replacement fact."""
+    if not prev or not cur or cur['state'] != 'match':
+        return []
+    prior = {h['file']: h for h in prev['evidence'] if 'value' in h}
+    results = []
+    for hit in cur['evidence']:
+        name = hit['file']
+        if 'value' not in hit or name not in prior:
+            continue
+        for note in doc_context.changes(page(False, name), page(True, name),
+                                        prior[name], hit, cur['scope']):
+            text = note['text']
+            correction = False
+            if not note['removed'] and doc_context.CORRECTION.search(text):
+                for m in re.finditer(NUMBER, text):
+                    unit = UNIT_WORD.match(text[m.end():])
+                    if not unit or tense(text, *m.span()):
+                        continue
+                    factor = FACTORS.get(WORDS.get(unit[1], unit[1]))
+                    if factor and factor[0] == hit['unit']:
+                        amount = Decimal(m[0].replace(',', '')) * factor[1]
+                        if amount != value_key(hit):
+                            correction = True
+                            break
+            expired = not note['removed'] and bool(doc_context.EXPIRED.search(text))
+            note['blocking'] = bool(strict or correction or expired)
+            note['reason'] = ('附近存在不同数值的更正' if correction else
+                              '条款可能已失效' if expired else '适用范围可能变化')
+            results.append(note)
+    return results
+
+
+def context_label(note):
+    action = '已移除' if note['removed'] else '已变化'
+    return (f"{note['kind']}{action}，{note['reason']}（第 {note['reference']} 行，"
+            f"{note['raw']}）：{note['text']}")
+
+
 def follow(guard,cur):
     """The old rule cannot find its sentence, but the new rule reads the same page and the same value there: replaced, not lost."""
     if cur['state']!='match': return guard
-    value={h['file']:h['value'] for h in cur['evidence'] if 'value' in h}
-    agreed={h['value'] for h in guard['evidence'] if 'value' in h}
+    value={h['file']:value_key(h) for h in cur['evidence'] if 'value' in h}
+    agreed={value_key(h) for h in guard['evidence'] if 'value' in h}
     for h in guard['evidence']:
         if 'gone' in h and h['file'] in value and agreed<={value[h['file']]}: h['note']='已由新规则接替'
     if guard['state']=='review' and all('note' in h or 'value' in h for h in guard['evidence']): guard['state']='match'
@@ -730,6 +794,13 @@ def compare(root,base=None):
     old=contracts(base) if base else {}
     out=[]
     # "replaces" renames a rule; the old wording is still checked under the new name.
+    pages = {}
+    def page(candidate, name):
+        key = candidate, name
+        if key not in pages:
+            pages[key] = doc_context.Page(visible(read(root if candidate else base, name)))
+        return pages[key]
+
     claimed=set()
     for k,r in new.items():
         if r.get('replaces') in old and r['replaces'] not in new and k not in old:
@@ -749,7 +820,7 @@ def compare(root,base=None):
         elif before=='conflict': status='aligned'
         elif before=='review': status='readable'
         elif prev and any('value' in a and 'value' not in b for a,b in zip(prev['evidence'],cur['evidence'])): status='reduced'
-        elif prev and [x.get('value') for x in prev['evidence']]!=[x.get('value') for x in cur['evidence']]: status='changed_together'
+        elif prev and [value_key(x) for x in prev['evidence']]!=[value_key(x) for x in cur['evidence']]: status='changed_together'
         else: status='match'
         # Contract edits cannot certify a fix; run both versions against candidate docs.
         guard=follow(check(root,was),cur) if status=='contract_changed' else None
@@ -758,7 +829,13 @@ def compare(root,base=None):
             now={h['file'] for h in cur['evidence'] if 'value' in h or 'error' in h and 'note' not in h}
             lost=[dict(file=h['file'],line=h.get('line'),raw=h.get('raw')) for h in prev['evidence'] if 'value' in h and h['file'] not in now]
             if cur['state']=='match' and status!='contract_changed': lost=[h for h in lost if h['file'] not in {x['file'] for x in cur['evidence'] if 'value' in x}] if len([x for x in cur['evidence'] if 'value' in x])<len([x for x in prev['evidence'] if 'value' in x]) else []
-        out.append(dict(id=k,status=status,before=prev,current=cur,prior_rule_on_current=guard,lost=lost,rewritten=rewritten(prev,cur) if prev and cur and old[k]==new[k] else [],strict=bool(new.get(k,{}).get('strict') or old.get(k,{}).get('strict'))))
+        strict = bool(new.get(k,{}).get('strict') or old.get(k,{}).get('strict'))
+        context = context_changes(prev,cur,page,strict)
+        if any(h['blocking'] for h in context) and (not guard or guard['state']=='match'):
+            status = 'context_review'
+        out.append(dict(id=k,status=status,before=prev,current=cur,prior_rule_on_current=guard,
+                        lost=lost,context=context,strict=strict,
+                        rewritten=rewritten(prev,cur) if prev and cur and old[k]==new[k] else []))
     return out
 
 def hints(root,base,rows,rules,skipped=None):
@@ -791,10 +868,10 @@ def hints(root,base,rows,rules,skipped=None):
     return out
 
 def failing(row):
-    return (not row['current'] or bool(row.get('strict') and row.get('lost')) or row['current']['state']!='match' or
+    return (not row['current'] or row.get('status')=='context_review' or bool(row.get('strict') and row.get('lost')) or row['current']['state']!='match' or
             (row['prior_rule_on_current'] or {'state':'match'})['state']!='match')
 
-LABELS=dict(match='一致',unmapped='存在未登记的同类表述',review='需人工确认',conflict='不一致',introduced='本次变更引入不一致',persists='原有不一致，尚未修复',aligned='已修正为一致',readable='恢复一致',changed_together='各文档已同步更新',reduced='部分文档不再包含该规则，其余一致',removed='规则已删除',contract_changed='规则已变更')
+LABELS=dict(context_review='上下文变化，需人工确认',match='一致',unmapped='存在未登记的同类表述',review='需人工确认',conflict='不一致',introduced='本次变更引入不一致',persists='原有不一致，尚未修复',aligned='已修正为一致',readable='恢复一致',changed_together='各文档已同步更新',reduced='部分文档不再包含该规则，其余一致',removed='规则已删除',contract_changed='规则已变更')
 
 def shown(hit):
     """The compared words as the document writes them, for people to read."""
@@ -807,9 +884,9 @@ def explain(row):
         return [(h,'') for h in now['evidence'] if 'value' in h]+[(dict(h,error='不再检查此处，原数值为 '+str(h['raw'])),'需人工确认') for h in row['lost']]
     guard=row['prior_rule_on_current']
     if guard and guard['state']!='match' and now.get('state')=='match': now=guard  # the old rule is what failed
-    before={h['file']:h.get('value') for h in (row['before'] or {}).get('evidence',[])}
+    before={h['file']:value_key(h) for h in (row['before'] or {}).get('evidence',[])}
     out=[]
-    moved={h['file'] for h in now.get('evidence',[]) if 'value' in h and h['file'] in before and before[h['file']]!=h['value']}
+    moved={h['file'] for h in now.get('evidence',[]) if 'value' in h and h['file'] in before and before[h['file']]!=value_key(h)}
     for h in now.get('evidence',[]):
         note=''
         if 'note' in h and 'error' in h: note=h['note']
@@ -834,6 +911,13 @@ def summary(rows,maybe=(),info=None):
                 place=cell(h['file'])+(f" 第 {h['line']} 行" if 'line' in h else '')
                 lines.append(f'| {place} | {cell(shown(h))} | {note} |')
         else: lines.append('本次变更删除了该规则，请确认是否符合预期。')
+        lines.append('')
+    context=[(r,h) for r in rows for h in r.get('context',())]
+    if context:
+        lines+=['### ⚠️ 上下文变化','','| 规则 | 位置 | 处理 | 证据 |','|---|---|---|---|']
+        for r,h in context:
+            level='需复核' if h['blocking'] else '提示'
+            lines.append(f"| {cell(r['current']['scope'])} | {cell(h['file'])} 第 {h['line']} 行 | {level} | {cell(context_label(h))} |")
         lines.append('')
     if maybe:
         lines+=['### ⚠️ 待确认项（不影响检查结果）','','| 新增语句 | 当前数值 | 其他文档中的数值 | 疑似相关规则 |','|---|---|---|---|']
@@ -864,7 +948,10 @@ def annotations(rows,maybe=()):
     esc=lambda t:str(t).replace('%','%25').replace('\r','%0D').replace('\n','%0A')
     prop=lambda t:esc(t).replace(':','%3A').replace(',','%2C')
     for row in rows:
-        if not failing(row): continue
+        for h in row.get('context',()):
+            level = 'error' if h['blocking'] else 'warning'
+            yield f"::{level} file={prop(h['file'])},line={h['line']},title={prop('SpecLens：'+row['current']['scope'])}::{esc(context_label(h))}"
+        if not failing(row) or row['status']=='context_review': continue
         name=(row['current'] or row['before'])['scope']
         hits=explain(row)
         same=len({h.get('value') for h,_ in hits if 'value' in h})<2
@@ -887,6 +974,9 @@ def report(rows,maybe=(),info=()):
     labels=dict(match='相符',unmapped='发现规则未覆盖的同类说法',review='证据不足或单位不可比',conflict='冲突',introduced='本次引入冲突',persists='仍有冲突',aligned='已对齐',readable='恢复可读并相符',changed_together='两边同步更新',reduced='部分文档不再包含',removed='删除规则，无法复核',contract_changed='规则已改变，需核对范围')
     for row in rows:
         parts.append(f"""<section class="{'bad' if failing(row) else ''}"><h2>{e((row['current'] or row['before'])['scope'])}：{LABELS[row['status']]}</h2>""")
+        for h in row.get('context',()):
+            level = '需复核' if h['blocking'] else '提示'
+            parts.append(f"<p><b>{level}</b> {e(h['file'])} 第 {h['line']} 行 · {e(context_label(h))}</p>")
         for name,key in [('当前文档','current'),('此前版本','before'),('旧规则检查当前文档','prior_rule_on_current')]:
             result=row[key]
             if result:
@@ -918,7 +1008,7 @@ def main():
     args=cli.parse_args()
     try:
         rows=compare(args.root.resolve(),args.base.resolve() if args.base else None)
-        args.out=args.out or Path('reports')/datetime.now().strftime('%Y%m%d-%H%M%S')
+        args.out=args.out or Path('reports')/datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         if args.out.exists(): raise ValueError(f'输出目录已存在，请换一个新目录，或省略 --out：{args.out}')
         args.out.mkdir(parents=True)
         rules=contracts(args.root.resolve())
@@ -927,9 +1017,10 @@ def main():
         files={s['file'] for r in rules.values() for s in r['sources']}
         info=[f'已登记规则 {len(rules)} 条，涉及 {len(files)} 份文档',
               '已与变更前版本对比：检查了新增内容和规则变更' if args.base else '未提供变更前版本：只检查已登记规则，未检查新增内容和规则变更',
-              '严格模式：任何一处规则缺失都会阻止合并' if any(r.get('strict') for r in rules.values()) else '标准模式：至少两处仍一致时，个别缺失只提示']
+              '严格模式：检查范围减少或识别到相关上下文变化时需复核' if any(r.get('strict') for r in rules.values()) else '标准模式：至少两处仍一致时，个别缺失只提示']
         info+=[f'未检查 {name}：{why}' for name,why in skipped]
         for r in rows: r['hints']=[h for h in maybe if h['id']==r['id']]
+        for r in rows: r['blocking']=failing(r)
         msg=summary(rows,maybe,info)
         (args.out/'report.md').write_text(msg,encoding='utf8')
         (args.out/'report.html').write_text(report(rows,maybe,info),encoding='utf8')

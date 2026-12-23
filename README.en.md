@@ -1,0 +1,36 @@
+# SpecLens Demo
+
+[中文](README.md) · [Evaluation notes](benchmark/README.md)
+
+SpecLens checks product limits across pricing tables, support articles and technical documentation. It compares registered values in Python without a model call or API key. A pull request can expose a page that nobody edited.
+
+Suppose the pricing table and disk guide now say 64 TB, while the support page still says 60 TB. SpecLens reports the conflicting values and their locations. If the support page keeps the original sentence but adds “This limit increased to 64 TB” on the next line, the baseline comparison can flag the correction for review.
+
+## Run locally
+
+Use Python 3.10 or later at the repository root. The checker uses the standard library.
+
+~~~bash
+python -B tools/speclens/docs_ci.py
+python -B tools/speclens/docs_ci.py --base ../previous-checkout
+python -B -m unittest discover -s tests -v
+~~~
+
+The first command checks registered facts. The second needs an earlier checkout and also compares wording, coverage, nearby context and new statements. Reports appear in a new directory under reports/. Exit code 0 permits advisories, 1 requires review, and 2 signals a configuration or input error.
+
+Use the per-rule blocking flag in report.json for automation. The current state alone cannot tell you whether a previous contract failed or nearby text changed. The context array pairs a changed line with the registered reference. coverage.json lists the declared files and skipped inputs.
+
+## Connect a project
+
+1. Copy the entire tools/speclens directory and the SpecLens workflow under .github/workflows. Create speclens.json at the repository root using the example as a starting point.
+2. Register at least two distinct source files per rule. Use `{value}` for the target, `{_}` for another number, and a column name for a table. Review units and applicability with a product owner.
+3. Install the checker and rules on the base branch first. Pull requests use the base checker. Run the separate test suite when editing the checker itself.
+4. Try an incomplete update, a synchronized update and a harmless rewrite. Configure the actual status check as required in the target branch rules if it should prevent merges.
+
+Standard mode flags changed scope for review and can block conflicting corrections or expired terms. Strict mode also blocks detected context changes and coverage loss. Set the top-level mode to `strict` to enable it. Neither mode verifies the live product.
+
+## Evidence and limits
+
+The original evaluation used historical changes and synthetic mutations. The [Chinese README](README.md) identifies the measured revision and denominators. The newer context checks have local regression tests. Their real-world recall is unknown.
+
+Only registered facts are checked systematically. Context detection uses local headings and nearby visible lines. Distant corrections, complex markup and references to external files may be missed. The demo ships with a prebuilt contract. It does not include the model-assisted baseline generator.
