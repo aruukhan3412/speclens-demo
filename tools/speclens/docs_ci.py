@@ -816,7 +816,13 @@ def context_changes(prev, cur, page, strict):
                     relation = context_amount(text, m, hit)
                     if not relation:
                         continue
-                    stamp = effective_date(text[:m.start()])
+                    prefix = text[:m.start()]
+                    stamp = effective_date(prefix)
+                    # Preserve year-only announcements without inventing a month or day.
+                    year = re.search(r'(?:将于|自|从)\s*(20\d{2})\s*年', prefix)
+                    if not stamp and year and int(year[1]) > date.today().year:
+                        future = year[1] + ' 年'
+                        continue
                     if stamp and stamp > date.today():
                         future = stamp.isoformat()
                         continue
