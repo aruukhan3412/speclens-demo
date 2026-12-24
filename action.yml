@@ -1,0 +1,41 @@
+name: SpecLens
+description: Check that product limits and prices agree across your documentation. No model, no API key.
+inputs:
+  root:
+    description: Folder of the project to check, relative to the workspace.
+    default: .
+  base:
+    description: Folder of the same project before the change. Leave empty to check the current state only.
+    default: ''
+  upload:
+    description: Set to "false" to skip uploading the report.
+    default: 'true'
+outputs:
+  report:
+    description: Folder that holds report.html, report.md, report.json and coverage.json.
+    value: ${{ steps.check.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - name: Check contracts
+      id: check
+      shell: bash
+      env:
+        SPECLENS_ROOT: ${{ inputs.root }}
+        SPECLENS_BASE: ${{ inputs.base }}
+      run: |
+        set -euo pipefail
+        out="$(mktemp -d "$RUNNER_TEMP/speclens-XXXXXX")/report"
+        echo "report=$out" >> "$GITHUB_OUTPUT"
+        args=(--root "$SPECLENS_ROOT" --out "$out" --summary "$GITHUB_STEP_SUMMARY")
+        # A first installation has no rules on the base branch yet.
+        if [[ -n "$SPECLENS_BASE" && -f "$SPECLENS_BASE/speclens.json" ]]; then args+=(--base "$SPECLENS_BASE"); fi
+        python3 -B "$GITHUB_ACTION_PATH/tools/speclens/docs_ci.py" "${args[@]}"
+    - name: Keep the report
+      if: always() && inputs.upload == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: speclens-${{ github.job }}-${{ github.run_attempt }}
+        path: ${{ steps.check.outputs.report }}
+        if-no-files-found: warn
+        retention-days: 7

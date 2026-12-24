@@ -1,0 +1,361 @@
+"""What the words around a number say: plan, period, limit, tense, denial."""
+
+import re
+from collections import Counter
+from datetime import date
+from decimal import Decimal
+from functools import lru_cache
+
+import doc_context
+from audit import FACTORS, WORDS
+from contracts import unit_of
+from documents import NUMBER, UNIT_WORD, clean, core
+
+
+def row_key(text):
+    text = re.sub(r'[（(](?:现行|当前|current)[）)]$', '', text.strip(), flags=re.I)
+    return words_of({'磁盘上限': '最大磁盘', '流量月限额': '每月流量'}.get(text, text))
+
+
+UNITS = {w.casefold() for w in (*FACTORS, *WORDS) if w.isascii()}
+
+
+FILLER = set(
+    'a an and are as at be by can for from in is it of on or our per that the this to up us we with you your'.split()
+)
+
+
+def words_of(t):
+    return list(_words(t))
+
+
+@lru_cache(maxsize=100000)
+def _words(t):
+    """Words that carry meaning, without numbers, links and markup. Chinese text gives pairs of characters."""
+    t = re.sub(r'\]\([^)]*\)', ']', t.replace('{value}', ' ').replace('{_}', ' '))
+    out = [w for w in re.findall(r'[a-z][a-z-]*', t.casefold()) if w not in FILLER and w not in UNITS]
+    for run in re.findall(r'[\u3400-\u9fff]+', t):
+        out += [run[i : i + 2] for i in range(max(1, len(run) - 1))]
+    return out
+
+
+@lru_cache(maxsize=100000)
+def alike(a, b):
+    a, b = Counter(words_of(a)), Counter(words_of(b))
+    if not a and not b:
+        return 1
+    return 2 * sum((a & b).values()) / max(1, sum(a.values()) + sum(b.values()))
+
+
+PLAN_WORD = re.compile(
+    r'\b(free|hobby|paid|starter|launch|scale|pro|plus|team|growth|business|enterprise|agent|premium|basic|standard)\b|(免费|付费|个人|基础|标准|专业|高级|团队|商业|企业|旗舰|家庭)版?',
+    re.I,
+)
+
+
+@lru_cache(maxsize=100000)
+def plan_of(text, a, b):
+    """The plan a number belongs to: the nearest name before it in the sentence, or else right after it."""
+    name = lambda m: (m[1] or m[2]).casefold()
+    left = re.split(r'[.;。；]\s|[。；|]', text[:a])[-1]
+    found = [name(m) for m in PLAN_WORD.finditer(left)]
+    if found:
+        return found[-1]
+    m = PLAN_WORD.search(re.split(r'[.;,。；，|]', text[b:])[0])
+    return name(m) if m else None
+
+
+@lru_cache(maxsize=100000)
+def around(text, a, b):
+    """The words next to a number, up to the end of its clause."""
+    left = re.split(r'[.;:。；：|]\s|[;。；：|]', text[:a])[-1][-60:]
+    right = re.split(r'[.;:。；：|]\s|[;。；：|]', text[b:])[0][:45]
+    return left + ' ' + right
+
+
+PAST = re.compile(
+    r'原为|原来|原先|原本|原(?=[^则因始]{0,12}$)|此前|之前|以前|曾经|曾为|过去|旧版|\b(?:formerly|previously|used to be|was|were|up from|down from|instead of)\b',
+    re.I,
+)
+
+
+SOON = re.compile(r'即将|未来|计划于|\bupcoming\b', re.I)
+
+
+NOW = re.compile(r'现在|目前|现为|现已|当前|如今|\b(?:now|currently|today)\b', re.I)
+
+
+CHANGE = r'提升|提高|调整|增加|上调|下调|降低|降|扩大|改|变更|变|\b(?:increas|rais|chang|reduc|lower|upgrad|expand)\w*'
+
+
+PERIODS = dict(
+    秒=r'每秒|/\s*秒|/s(?:ec)?\b|per second',
+    分钟=r'每分钟|/\s*分钟|/min\b|per minute',
+    小时=r'每小时|/\s*小时|/h(?:r|our)?\b|per hour|hourly',
+    天=r'每天|每日|/\s*[天日]|/day\b|per day|\ba day\b|daily',
+    周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|per week|weekly',
+    月=r'每个?月|/\s*月|/mo(?:nth)?\b|per month|monthly|\ba month\b',
+    季度=r'每(?:个)?季度?|/\s*季度?|/quarter\b|per quarter|quarterly',
+    年=r'每年|/\s*年|/y(?:ea)?r\b|per year|yearly|annual',
+)
+
+
+UPPER = re.compile(
+    r'[≤<＜]|最大|最多|最高|至多|不超过|不得超过|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to)\b',
+    re.I,
+)
+
+
+LOWER = re.compile(
+    r'#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
+    re.I,
+)
+
+
+BASIS = dict(
+    工作区=r'每(?:个)?工作区|/\s*工作区|(?:per|each|/)\s*workspace\b',
+    设备=r'每(?:台|个)?设备|/\s*设备|(?:per|each|/)\s*device\b',
+    服务器=r'每(?:台|个)?服务器|/\s*服务器|(?:per|each|/)\s*server\b',
+    集群=r'每(?:个)?集群|/\s*集群|(?:per|each|/)\s*cluster\b',
+    实例=r'每(?:个)?实例|/\s*实例|(?:per|each|/)\s*instance\b',
+    用户=r'每(?:个)?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
+    项目=r'每(?:个)?项目|/\s*项目|(?:per|each|/)\s*project\b',
+    合计=r'共享|共用|合计|总共|\b(?:shared|combined|in total)\b',
+    团队=r'每(?:个)?(?:团队|组织)|/\s*(?:团队|组织)|(?:per|each|/)\s*(?:team|org(?:ani[sz]ation)?)\b',
+    地区=r'每(?:个)?(?:地区|区域)|/\s*(?:地区|区域)|(?:per|each|/)\s*region\b',
+    分支=r'每(?:个)?分支|/\s*分支|(?:per|each|/)\s*branch\b',
+)
+
+
+LIMITS = dict(
+    约数=r'约|大概|大致|接近|将近|左右|\b(?:about|approximately|approx|roughly|around)\b',
+    地域或对象限制=r'仅限|只限|限于|限首个|仅适用|\b(?:only (?:for|in)|limited to customers)\b',
+    除外条件=r'不含|不包括|除外|\b(?:excluding|except|not including)\b',
+    优惠或试用=r'测试期|试用|首月|首年|限时|促销|含赠送|含赠额|内测|公测|\b(?:trial|beta|preview|promotion|first month)\b',
+    倍数=r'\d?\s*[倍]|\b(?:twice|double)\b',
+    额外=r'额外|另加|\b(?:additional|extra)\b',
+    期限=r'截至|截止|有效期|\b(?:through|until|expires?)\b[^.;]{0,12}\d{4}',
+)
+
+
+RANGE = re.compile(r'\d\s*(?:[A-Za-z%]+|小时|天)?\s*(?:[-–—~～至到]|\bto\b)\s*[$€£¥]?\s*$')
+
+
+DENY = re.compile(
+    r'不再|并非|不是|取消|暂停|停止|停用|停售|废止|作废|暂不提供|已失效|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\b(?:no longer|not)\b',
+    re.I,
+)
+
+
+def tense(text, a, b):
+    """Whether the words tie this number to an earlier or a later time. The current value gives ''."""
+    left = re.split(r'[。；;，,（(]|\.\s', text[:a])[-1]
+    left = left[max([m.start() for m in NOW.finditer(left)] or [0]) :]
+    right = re.split(r'[。；;，,（()）]|\.\s', text[b:])[0]
+    if re.match(
+        r'\s*\S{0,12}\s*[（(]\s*(?:旧|原|已废弃|old|former|formerly|previous|previously|deprecated)[值价]?\s*[)）]',
+        text[b:],
+        re.I,
+    ):
+        return 'past'  # 60 TB（旧）
+    if NOW.match(left):
+        return ''
+    if re.search(r'(?:从|由)\s*[$€£¥]?\s*$', left) and re.search(
+        r'^.{0,24}?(?:' + CHANGE + r')[^\d]{0,8}(?:至|到|为)', right
+    ):
+        return 'past'
+    if re.search(r'\bfrom\s*[$€£¥]?\s*$', left, re.I) and re.search(CHANGE, left, re.I) and re.search(r'\bto\b', right):
+        return 'past'
+    if PAST.search(left) or re.match(r'\s*\S{0,12}\s*(?:previously|before)\b', right):
+        return 'past'
+    whole = re.split(r'[。；;（(]|\.\s', text[:a])[-1]
+    year = re.search(
+        r'(20\d\d)\s*年[^。；，,]{0,10}(?:起|开始|后)|\b(?:starting|effective|from|as of)\b[^.;]{0,20}\b(20\d\d)\b',
+        whole,
+        re.I,
+    )
+    if year and int(year[1] or year[2]) > date.today().year:
+        return (year[1] or year[2]) + ' 年起'
+    return '未来' if SOON.search(left) else ''
+
+
+def sense(text, a, b):
+    """Period, limit and denial stated for the number: first in its own clause, else in the sentence."""
+    own = re.split(r'[。；;，,]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;，,]|\.\s', text[b:])[0]
+    find = lambda t, group=PERIODS: {k for k, rx in group.items() if re.search(rx, t, re.I)}
+    whole = re.split(r'[。；;]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;]|\.\s', text[b:])[0]
+    return dict(
+        basis=find(own, BASIS),
+        bases=find(text, BASIS),
+        limits={k for k in find(whole, LIMITS) if k != '约数' or re.search(LIMITS[k], own, re.I)},
+        span=bool(RANGE.search(text[:a])),
+        own=find(own),
+        period=find(own) or find(text),
+        upper=bool(UPPER.search(own)),
+        lower=bool(LOWER.search(own)),
+        deny=bool(DENY.search(own) or doc_context.expired(whole) or '暂不提供' in whole),
+    )
+
+
+def find_all(text, group):
+    return {k for k, rx in group.items() if re.search(rx, text, re.I)}
+
+
+def same_basis(line, text, a, b):
+    at = line.index('{value}')
+    return bool(sense(line, at, at + 7)['basis'] & sense(text, a, b)['basis'])
+
+
+TERMS = ('统计周期', '计算对象')
+
+
+def marks_of(text):
+    """Every period and basis named in a sentence."""
+    return find_all(text, PERIODS) | find_all(text, BASIS)
+
+
+def shift(line, text, a, b):
+    """Say how the meaning changed when the number stayed the same, or ''."""
+    at = line.index('{value}')
+    old, new = sense(line, at, at + 7), sense(text, a, b)
+    say = lambda x: '、'.join('共享或合计' if k == '合计' else '每' + k for k in sorted(x))
+    why = []
+    if (old['own'] or new['own']) and old['period'] and new['period'] and not old['period'] & new['period']:
+        why.append(f'{TERMS[0]}由“{say(old["period"])}”变为“{say(new["period"])}”')
+    elif new['own'] - find_all(line, PERIODS):
+        why.append(f'{TERMS[0]}新增“{say(new["own"] - find_all(line, PERIODS))}”')
+    if new['basis'] - old['bases']:
+        why.append(f'{TERMS[1]}变为“{say(new["basis"])}”')
+    if old['own'] and not new['period']:
+        why.append('原统计周期未再说明')
+    if old['basis'] and not new['bases']:
+        why.append('原计算对象未再说明')
+    if old['upper'] and not new['upper'] and not new['lower']:
+        why.append('原上限约束未再说明')
+    if old['lower'] and not new['lower'] and not new['upper']:
+        why.append('原下限约束未再说明')
+    if old['deny'] and not new['deny']:
+        why.append('原否定条件未再说明')
+    charge = r'超出后(?:免费|不收费|立即封停|停止服务|按小时计费)|不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
+    if re.search(charge, text, re.I) and not re.search(charge, line, re.I):
+        why.append('计费条件变化')
+    if '不足' in text and '不足' not in line:
+        why.append('新增不足条件')
+    if new['deny'] and not old['deny']:
+        why.append('出现否定表述')
+    if new['lower'] and not old['lower']:
+        why.append('约束由上限变为下限' if old['upper'] else '新增下限约束')
+    if new['upper'] and not old['upper']:
+        why.append('约束由下限变为上限' if old['lower'] else '新增上限约束')
+    if new['span'] and not old['span']:
+        why.append('由单一数值变为区间')
+    if new['limits'] - old['limits']:
+        why.append('新增限定条件：' + '、'.join(sorted(new['limits'] - old['limits'])))
+    return '；'.join(why)
+
+
+CN = dict(zip('零一二三四五六七八九', range(10)), 两=2, 十=10, 百=100)
+
+
+CN_NUMBER = re.compile(
+    r'(?<![第每近几数一二两三四五六七八九十百零])([一二两三四五六七八九十百零]+)(?=\s*(?:个月|小时|分钟|[天周年秒]|[KMGTP]i?B\b))'
+)
+
+
+# "7 日" is a length of time; "9 月 7 日" and "7 日起" are dates.
+DAYS = re.compile(r'(?<![\d月.])(?<!月 )(\d+)\s*日(?![\u3400-\u9fff\d]|\s*\d)')
+
+
+def digits(text):
+    """Write Chinese numerals in front of a unit as digits, so 七天 reads like 7 天."""
+
+    def value(t):
+        total = now = 0
+        for c in t:
+            if CN[c] >= 10:
+                total, now = total + (now or 1) * CN[c], 0
+            else:
+                now = CN[c]
+        return total + now
+
+    text = CN_NUMBER.sub(lambda m: f' {value(m[1])} ', text)
+    return DAYS.sub(r'\1 天', text)
+
+
+YUAN = re.compile(r'\s*(?:元|人民币|CNY|RMB)')
+
+
+def same_kind(text, s, line, cell=False):
+    return list(_same_kind(text, unit_of(s), line, cell))
+
+
+@lru_cache(maxsize=100000)
+def _same_kind(text, unit, line, cell):
+    """Numbers written with the same currency sign or unit as the rule's number: value, text, likeness of the words around it."""
+    left, right = line.split('{value}')
+    money = re.search(r'[$€£¥]\s*$', left)
+    home = around(line, len(left), len(left) + 7)
+    out = []
+    for m in re.finditer(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![A-Za-z0-9_]*\d)', text):
+        before, after = text[: m.start()], text[m.end() :]
+        found = UNIT_WORD.match(after)
+        kind = WORDS.get(found[1], found[1]) if found else None
+        if money:
+            ok = bool(re.search(r'(?<![A-Za-z])' + re.escape(money[0].strip()) + r'\s*$', before))  # S$ is not $
+            ok = ok or money[0].strip() == '¥' and bool(YUAN.match(after))
+        elif unit in FACTORS:
+            ok = kind is not None and FACTORS[kind][0] == FACTORS[unit][0]
+        else:
+            # The word after the number says what is counted: "10 snapshots", "16 CU".
+            want, near = words_of(right[:40])[:3], words_of(after[:40])[:3]
+            ok = unit in ('元', '人民币', 'CNY', 'RMB') and bool(
+                re.search(r'(?<![A-Za-z])(?:[¥￥]|CNY|RMB)\s*$', before) or YUAN.match(after)
+            )
+            ok = ok or (
+                not found
+                and not re.search(r'[$€£¥]\s*$', before)
+                and (bool(want) and want[0] in near or bool(near) and near[0] in want)
+            )
+        if not ok:
+            continue
+        here = around(text, m.start(), m.end())
+        # "Free ... 5 GB" is never the new wording of "paid ... 100 GB".
+        mine, theirs = plan_of(line, len(left), len(left) + 7), plan_of(text, m.start(), m.end())
+        if mine and theirs and mine != theirs and not cell:
+            continue  # in a table the heading names the plan
+        scale = FACTORS[kind][1] if kind and unit in FACTORS else FACTORS.get(unit, (unit, 1))[1]
+        raw = (money[0].strip() if money else '') + m[0] + (' ' + found[1] if found else '')
+        sign = -1 if re.search(r'(?:^|[^\w)\]])[-−]\s*[$€£¥]?$', before) else 1
+        if sign < 0:
+            raw = '-' + raw
+        out.append(
+            (
+                sign * Decimal(m[0].replace(',', '')) * scale,
+                raw,
+                alike(home, here) if words_of(home) else -1,
+                m.start(),
+                m.end(),
+            )
+        )  # -1: nothing next to the number to compare
+    return out
+
+
+def row_likeness(old, new, at=None):
+    """Same table row: the same columns, and the same name or otherwise the same cells."""
+    if len(old) != len(new):
+        return 0
+    if row_key(old[1]) and row_key(old[1]) == row_key(new[1]):
+        return 0.9
+    rest = (
+        [
+            re.sub(NUMBER, '#', core(c).replace('{value}', '#').replace('{_}', '#'))
+            for i, c in enumerate(old)
+            if i > 1 and i != at
+        ],
+        [re.sub(NUMBER, '#', core(c)) for i, c in enumerate(new) if i > 1 and i != at],
+    )
+    return (
+        0.7
+        if set(row_key(old[1])) & set(row_key(new[1])) and [clean(c) for c in rest[0]] == [clean(c) for c in rest[1]]
+        else 0
+    )
