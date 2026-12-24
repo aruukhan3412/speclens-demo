@@ -101,7 +101,7 @@ PERIODS = dict(
 
 
 UPPER = re.compile(
-    r'[≤<＜]|最大|最多|最高|至多|不超过|不得超过|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to)\b',
+    r'[≤<＜]|最大|最多|最高|至多|不超过|(?:不能|不得|不可|不允许|无法)[^，。；]{0,6}?(?:超过|超出|多于|大于|高于)|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to|(?:cannot|can.t|may not|must not) exceed)\b',
     re.I,
 )
 
@@ -206,8 +206,25 @@ def tense(text, a, b):
     return '未来' if SOON.search(left) else ''
 
 
+TAG = re.compile(r'</?[A-Za-z][^<>]{0,2000}>')
+
+
+# "不能申请退款" denies; "不能超过 5 GB" is only another way to write a limit.
+FORBID = re.compile(
+    r'(?:不能|不可以?|不得|不允许|不予|无法|禁止|不支持|不提供)(?![^，。；#]{0,6}(?:超过|超出|多于|大于|高于|少于|低于|小于))'
+    r"|\b(?:cannot|can't|can not|unable to)\b(?!\s+(?:exceed|be (?:more|larger|less|longer)))",
+    re.I,
+)
+
+
+def untag(text):
+    """Blank out HTML and MDX tags, so that their angle brackets are not read as "less than". Positions stay the same."""
+    return TAG.sub(lambda m: ' ' * len(m[0]), text) if '<' in text else text
+
+
 def sense(text, a, b):
     """Period, limit and denial stated for the number: first in its own clause, else in the sentence."""
+    text = untag(text)
     own = re.split(r'[。；;，,]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;，,]|\.\s', text[b:])[0]
     find = lambda t, group=PERIODS: {k for k, rx in group.items() if re.search(rx, t, re.I)}
     whole = re.split(r'[。；;]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;]|\.\s', text[b:])[0]
@@ -220,7 +237,7 @@ def sense(text, a, b):
         period=find(own) or find(text),
         upper=bool(UPPER.search(own)),
         lower=bool(LOWER.search(own)),
-        deny=bool(DENY.search(own) or doc_context.expired(whole) or '暂不提供' in whole),
+        deny=bool(DENY.search(own) or FORBID.search(own) or doc_context.expired(whole) or '暂不提供' in whole),
     )
 
 
@@ -245,6 +262,7 @@ def shift(line, text, a, b):
     """Say how the meaning changed when the number stayed the same, or ''."""
     at = line.index('{value}')
     old, new = sense(line, at, at + 7), sense(text, a, b)
+    line, text = untag(line), untag(text)
     say = lambda x: '、'.join('共享或合计' if k == '合计' else '每' + k for k in sorted(x))
     why = []
     if (old['own'] or new['own']) and old['period'] and new['period'] and not old['period'] & new['period']:

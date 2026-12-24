@@ -528,6 +528,7 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
     active = [r for r in rows if r['current'] and r['id'] in rules]
     words = mentions.Vocabulary(rules, config['plans'])
     registered = [h for r in active for h in r['current']['evidence']]
+    owned = [(r['id'], h) for r in active if r['current']['state'] == 'match' for h in r['current']['evidence'] if 'line' in h]
     out = []
     for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
@@ -581,6 +582,13 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
             gone = {n for n, _ in everything} if missing else set()
             found = {h['line']: h for h in newcomers(columned[row['id']], row['current'], name, everything, heads)}
             found = {n: h for n, h in found.items() if n in gone or not mentions.unrelated(h['excerpt'])}
+            # "总容量 5 GB" under another plan looks alike, but that amount is already checked by that plan's rule.
+            taken = {(h['line'], h.get('raw')) for i, h in owned if i != row['id'] and h['file'] == name}
+            found = {n: h for n, h in found.items() if (n, h['raw']) not in taken}
+            # A sentence that names one other plan is not about this one, however alike the wording is.
+            mine = words.one(mentions.simplify(rule['scope']), 'plan')
+            other = lambda h: mine and words.one(mentions.simplify(h['excerpt']), 'plan') not in (None, mine)
+            found = {n: h for n, h in found.items() if n in gone or not other(h)}
             for h in found.values():
                 h['lifecycle'] = 'observed' if not base else 'introduced' if h['line'] in first_seen else 'persistent'
             want = expected_value(row, rule, table)
