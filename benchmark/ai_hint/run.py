@@ -15,17 +15,18 @@ sys.path.insert(0, str(HERE.parents[1] / 'tools/ai_hint'))
 import ai_hint as ai
 
 
-def project(folder):
+def project(folder, long=False):
     shutil.copytree(HERE.parents[1] / 'tests/fixture', folder)
-    shutil.copytree(HERE / 'docs', folder / 'docs', dirs_exist_ok=True)
+    for name in ('docs', 'docs-long')[: 2 if long else 1]:
+        shutil.copytree(HERE / name, folder / 'docs', dirs_exist_ok=True)
 
 
-def one(case, key, model):
+def one(case, key, model, long=False):
     """The same steps as in a pull request, without the comment."""
     with tempfile.TemporaryDirectory() as tmp:
         base, root = Path(tmp) / 'base', Path(tmp) / 'root'
-        project(base)
-        project(root)
+        project(base, long)
+        project(root, long)
         with open(root / case['file'], 'a', encoding='utf8') as f:
             f.write(f'\n{case["text"]}\n')
         old, new = ai.documents(base), ai.documents(root)
@@ -71,7 +72,7 @@ def main():
     if a.do == 'ask':
         model = os.environ.get('SPECLENS_AI_MODEL') or ai.MODEL
         with ThreadPoolExecutor(8) as pool:
-            work = lambda c: one(c, os.environ['DEEPSEEK_API_KEY'], model)  # noqa: E731
+            work = lambda c: one(c, os.environ['DEEPSEEK_API_KEY'], model, 'hard' in a.cases)  # noqa: E731
             runs = [list(pool.map(work, cases)) for _ in range(a.times)]
         Path(a.file).write_text(json.dumps(dict(model=model, runs=runs), ensure_ascii=False, indent=1), encoding='utf8')
     found = json.loads(Path(a.file).read_text(encoding='utf8'))
