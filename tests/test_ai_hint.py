@@ -174,6 +174,31 @@ class Hints(unittest.TestCase):
         self.run_it([])
         self.assertNotIn('SECRET', json.dumps(self.asked()[0][2]))
 
+    def test_pages_the_rule_check_scans_are_sent(self):
+        config = json.loads((self.root / 'speclens.json').read_text(encoding='utf8'))
+        config['scan'] = ['blog/**/*.md']
+        config['rules'][0]['sources'].append(dict(file='help/a.md', line='x', unit='x'))
+        (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+        for name in ('blog/b.md', 'help/a.md', 'help/c.mdx', 'docs/node_modules/d.md', 'docs/.x/e.md', 'other/f.md'):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text('内容', encoding='utf8')
+        extra = set(ai_hint.documents(self.root)) - set(ai_hint.documents(self.base))
+        self.assertEqual(extra, {'blog/b.md', 'help/a.md', 'help/c.mdx'})
+
+    def test_a_new_page_is_sent_once(self):
+        self.write('docs/new.md', '全新的一页。')
+        self.run_it([])
+        text = self.asked()[0][2]['messages'][1]['content']
+        self.assertEqual(text.count('全新的一页'), 1)
+        self.assertIn('新增 docs/new.md', text)
+
+    def test_a_changed_page_that_is_too_long_is_named(self):
+        self.write('docs/long.md', '字' * 130_000)
+        self.assertIn('`docs/long.md` 因篇幅太长没有检查', self.run_it([]))
+        self.write('docs/faq.md', FAQ, self.base)
+        self.assertIn('这次改动的文档太长', self.run_it([]))
+        self.assertEqual(self.asked(), [])
+
     def test_changed_pages_are_sent_first_when_there_is_too_much(self):
         docs = {'a.md': 'x' * 60, 'b.md': 'y' * 60}
         self.assertEqual(ai_hint.choose(docs, {'a.md': 'x' * 60, 'b.md': 'old'}, 100), (['b.md'], ['a.md']))

@@ -153,6 +153,13 @@ class Trial(unittest.TestCase):
     def test_input_errors_are_still_errors(self):
         self.assertEqual(run(raw='{', mode='trial', old_mode='trial')[0], 'input')
 
+    def test_a_page_that_agrees_with_the_approved_value_is_not_marked_as_an_error(self):
+        result, out, _ = run([('pricing', '60 TB', '80 TB')])
+        marks = [x for x in out.splitlines() if x.startswith('::')]
+        self.assertEqual(result, 'block')
+        self.assertTrue([x for x in marks if x.startswith('::error file=docs/pricing.md')])
+        self.assertFalse([x for x in marks if x.startswith('::error') and '与标准值一致' in x])
+
 
 if __name__ == '__main__':
     unittest.main()

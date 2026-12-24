@@ -309,7 +309,9 @@ def marks(rows, maybe=()):
                 continue
             rest = '；'.join(f'{x["file"]} 中为 {shown(x)}' for x, _ in hits if x is not h)
             text = f'此处为 {shown(h)}，{rest}' if 'error' not in h else shown(h)
-            yield f'::{"notice" if h.get("note") == "未找到对应语句" else "error"} file={prop(h["file"])},line={h.get("line", 1)},title={prop("SpecLens：" + name + " " + note.strip("*"))}::{esc(text)}'
+            # A page that agrees with the approved value is shown for comparison, not as a mistake.
+            fine = h.get('note') == '未找到对应语句' or note == '与标准值一致' and any(n == '**与标准值不符**' for _, n in hits)
+            yield f'::{"notice" if fine else "error"} file={prop(h["file"])},line={h.get("line", 1)},title={prop("SpecLens：" + name + " " + note.strip("*"))}::{esc(text)}'
     for row in rows:
         for h in () if failing(row) else row.get('rewritten', ()):
             if PATH.fullmatch(h['file']):

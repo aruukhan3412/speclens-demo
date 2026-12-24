@@ -18,6 +18,8 @@ from pathlib import Path
 MARK = '<!-- speclens-ai-hint -->'
 MODEL = 'deepseek-flash'
 MAX_CHARS = 120_000
+PAGES = ('.md', '.mdx')
+SKIP = {'node_modules', 'vendor', 'dist', 'build'}
 # The model does not know which sentences the rules cover, so it may name many of those first.
 # It gets room for them, and the limit on what readers see applies after they are removed.
 MAX_ASKED = 30
@@ -50,10 +52,16 @@ class Skip(Exception):
 
 
 def documents(root):
-    """Markdown under docs/ and every registered page. Links that lead elsewhere are never followed."""
+    """The pages that the rule check scans: folders with registered pages, `scan`, and the registered pages.
+    Links that lead elsewhere are never followed."""
     root = Path(root).resolve()
-    names = {p.relative_to(root).as_posix() for p in (root / 'docs').rglob('*') if p.suffix in ('.md', '.mdx')}
-    names |= {s['file'] for r in rules(root) for s in r.get('sources', [])}
+    registered = {s['file'] for r in rules(root) for s in r.get('sources', [])}
+    tops = {'docs'} | {f.split('/')[0] for f in registered if '/' in f and f.endswith(PAGES)}
+    scan = load(root, 'speclens.json').get('scan', [])
+    found = {p for top in tops for p in (root / top).rglob('*')}
+    found |= {p for x in scan if isinstance(x, str) and x and not x.startswith('/') and '..' not in x for p in root.glob(x)}
+    names = {p.relative_to(root).as_posix() for p in found if p.suffix in PAGES} | registered
+    names = {n for n in names if n in registered or not any(x in SKIP or x.startswith('.') for x in n.split('/'))}
     out = {}
     for name in sorted(names):
         path = root / name
@@ -119,7 +127,10 @@ def question(docs, base, sent, policies):
     changes = []
     for name in sorted(set(sent) | set(base)):
         if docs.get(name, '') != base.get(name, '') and (name in sent or name not in docs):
-            old, new = base.get(name, '').splitlines(), docs.get(name, '').splitlines()
+            if name not in base:
+                changes.append(f'新增 {name}，全文见上')  # sending it twice would only cost more
+                continue
+            old, new = base[name].splitlines(), docs.get(name, '').splitlines()
             changes += difflib.unified_diff(old, new, name, name, lineterm='', n=1)
     parts.append('<本次改动>\n' + '\n'.join(changes)[:MAX_CHARS] + '\n</本次改动>')
     parts.append('请找出上面文档之间的矛盾，优先看与本次改动有关的内容，列出全部，最多 %d 处。' % MAX_ASKED)
@@ -240,7 +251,7 @@ def code(text):
     return '`' + text.replace('`', "'")[:300] + '`'
 
 
-def render(hints, dropped, left, model):
+def render(hints, dropped, left, model, changed=()):
     out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
     if not hints:
         out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
@@ -251,17 +262,19 @@ def render(hints, dropped, left, model):
             out += ['<details><summary>原来就有的矛盾，与本次改动无关</summary>', '']
         out.append(f'**{n}. {plain(h["problem"])}**（{"本次改动带来" if h["new"] else "原来就有"}）')
         out.append('')
-        out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in h['places'].items()]
+        out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in list(h['places'].items())[:4]]
         out += [f'- 建议：{plain(h["suggestion"])}', '']
     if older:
         out += ['</details>', '']
     notes = [f'模型：{plain(model)}。引用的原文已由程序核对，结论由 AI 给出，可能有误，请人工确认。']
     if dropped:
-        notes.append(f'另有 {dropped} 条因原文对不上、证据不足或已由规则检查或已登记忽略而没有列出。')
+        notes.append(f'另有 {dropped} 条因原文对不上、证据不足、已由规则检查或已登记忽略而没有列出。')
     if len(hints) > MAX_HINTS:
         notes.append(f'还有 {len(hints) - MAX_HINTS} 处没有列出，请先处理以上内容。')
     if left:
         notes.append(f'文档较多，有 {len(left)} 份没有交给 AI。')
+    if changed:
+        out += ['', f'**注意：这次改动的 {"、".join(code(c) for c in changed[:10])} 因篇幅太长没有检查，请人工查看。**']
     out += ['', '<sub>' + ''.join(notes) + '</sub>']
     return '\n'.join(out)
 
@@ -290,13 +303,14 @@ def check(root, base_root, key, model):
     if docs == base:
         raise Skip('文档没有变化，不需要调用 AI')
     sent, left = choose(docs, base)
-    if not sent:
-        raise Skip('没有可以交给 AI 的文档')
+    unread = [n for n in left if docs[n] != base.get(n)]
+    if not any(docs[n] != base.get(n) for n in sent) and not set(base) - set(docs):
+        raise Skip('这次改动的文档太长，没有检查')
     text = question(docs, base, sent, load(root, 'policies.json').get('policies', []))
     hints, usage = ask(text, key, model)
     kept, dropped = verify(hints, {n: docs[n] for n in sent}, base, patterns(root), ignored(root))
     print(f'用量：输入 {usage.get("prompt_tokens")}，输出 {usage.get("completion_tokens")} tokens')
-    return render(kept, dropped, left, model)
+    return render(kept, dropped, left, model, unread)
 
 
 def main():
