@@ -50,6 +50,16 @@ Set the mode to `trial` to receive full reports without blocking merges. The set
 
 A nearby correction blocks when it gives another amount or another currency. When it names a future date, it is a hint until that day, judged by the local calendar of the machine. Run the check on a schedule if you need to know on the day itself.
 
+## Source files and amounts
+
+A rule may name a line in a `.tsx`, `.ts`, `.vue`, `.html`, `.json`, `.yaml` or similar file. Use `after` when the same line appears more than once. It reads the first match below that text.
+
+~~~json
+{"file": "web/Pricing.tsx", "after": ["const diskTypes = [", "name: 'General Purpose',"], "line": "maxSize: '{value} TB',", "unit": "TB"}
+~~~
+
+Files are read line by line, without comments. Code is never executed, and only registered lines are checked. Amounts such as `10k requests`, `$2 million` and `10 万次` are compared by their real value. `python benchmark/supabase.py CLONE` replays the Supabase change that motivated the project. Versions before 1.2 could not read that pricing page.
+
 ## Evidence and limits
 
 The original evaluation used historical changes and synthetic mutations. The [Chinese README](README.md) identifies the measured revision and denominators. The newer context checks have local regression tests. Their real-world recall is unknown.

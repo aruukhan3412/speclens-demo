@@ -7,7 +7,7 @@ import json
 import re
 from decimal import Decimal
 
-from audit import FACTORS, WORDS
+from units import measure
 
 FILE = 'policies.json'
 FIELDS = {'id', 'name', 'value', 'unit', 'owner', 'reason'}
@@ -55,7 +55,7 @@ def load(source):
         ):
             raise ValueError(f'{FILE}: {key} 的 value 须为非负数字，不加引号')
         unit = text(item, 'unit', True)
-        base, scale = FACTORS.get(WORDS.get(unit, unit), (WORDS.get(unit, unit), 1))
+        base, scale = measure(unit)
         out[key] = dict(
             id=key,
             name=text(item, 'name', True),
