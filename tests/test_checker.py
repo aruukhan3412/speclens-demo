@@ -66,7 +66,7 @@ class Checker(unittest.TestCase):
         _,out,_=run([db('专业版最大磁盘为\n64 TB')])
         self.assertIn('file=docs/database-size.md,line=6',out)
     def test_scope_of_the_run_is_stated(self):
-        self.assertIn('未检查新增内容和规则变更',run([],base=False)[1])
+        self.assertIn('未检查规则变更',run([],base=False)[1])
         _,out,files=run([('@write','docs/guide.rst','专业版最大磁盘为 64 TB')])
         self.assertIn('guide.rst',out); self.assertIn('guide.rst',files['coverage.json'])
     def test_other_failures_are_not_called_synced(self):

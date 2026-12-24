@@ -1,7 +1,9 @@
 name: SpecLens
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # "edited" covers a pull request that is moved to another target branch after it passed.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,10 +20,10 @@ jobs:
           path: candidate
           persist-credentials: false
       - name: Read base revision and checker
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           path: base
           persist-credentials: false
       - name: Read the version before this push
@@ -36,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           args=(--root candidate --out "$RUNNER_TEMP/speclens" --summary "$GITHUB_STEP_SUMMARY")
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == merge_group ]]; then
             if [[ ! -f base/tools/speclens/docs_ci.py || ! -f base/speclens.json ]]; then
               echo "Bootstrap required. Install the checker on the base branch first." >> "$GITHUB_STEP_SUMMARY"
               exit 2
