@@ -6,8 +6,8 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
-import audit
 import docs_ci as ci
+import units
 
 
 def source(root, page, item):
@@ -22,7 +22,7 @@ def source(root, page, item):
     if item.get('exact') is not True or item.get('binding_checked') is not True or item.get('op', 'eq') != 'eq':
         raise ValueError('Only reviewed exact numeric statements are eligible')
     unit = item['unit']
-    if unit not in audit.SCALES and unit not in audit.WORDS:
+    if unit not in units.SCALES and unit not in units.WORDS:
         raise ValueError('Unknown unit')
     matches = list(re.finditer(ci.NUMBER, quote))
     if len(matches) != 1:
@@ -51,9 +51,9 @@ def compile_draft(root, packet):
         scope = item['scope']
         if page['status'] != 'full' or not {'product', 'plan'} <= scope.keys():
             raise ValueError('Incomplete source or scope')
-        if not all(isinstance(x, str) and audit.key(x) not in audit.UNKNOWN for x in [item['metric'], *scope.values()]):
+        if not all(isinstance(x, str) and units.key(x) not in units.UNKNOWN for x in [item['metric'], *scope.values()]):
             raise ValueError('Unknown metric or scope')
-        scope = dict(scope, plan=audit.plan(scope['plan']))
+        scope = dict(scope, plan=units.plan(scope['plan']))
         key = (item['metric'], tuple(sorted(scope.items())), item.get('basis', ''))
         groups.setdefault(key, []).append(source(root, page, item))
     rules = []
@@ -62,7 +62,7 @@ def compile_draft(root, packet):
         if len({s['file'] for s in sources}) != len(sources):
             raise ValueError('Only one quote per document per rule')
         title = ' · '.join([metric, *(f'{k}={v}' for k, v in scope), *([basis] if basis else [])])
-        rule = dict(id='fact-' + audit.fingerprint(key), scope=title, sources=sources)
+        rule = dict(id='fact-' + units.fingerprint(key), scope=title, sources=sources)
         ci.validate(rule)
         if ci.check(root, rule)['state'] != 'match':
             raise ValueError(f'Conflicting evidence: {title}')

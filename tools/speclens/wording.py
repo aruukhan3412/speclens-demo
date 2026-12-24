@@ -7,9 +7,9 @@ from decimal import Decimal
 from functools import lru_cache
 
 import doc_context
-from audit import FACTORS, WORDS
 from contracts import unit_of
 from documents import NUMBER, UNIT_WORD, clean, core
+from units import COUNTERS, CURRENCIES, FACTORS, WORDS, measure, money, multiplier
 
 
 def row_key(text):
@@ -107,7 +107,7 @@ UPPER = re.compile(
 
 
 LOWER = re.compile(
-    r'#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
+    r'\b(?:from|starting (?:at|from))\s*[$€£¥]?\s*#|#\s*(?:元|美元|次|个|人|名|位|项|条)\s*起(?![来始])|#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
     re.I,
 )
 
@@ -128,16 +128,17 @@ BASIS = dict(
 
 
 LIMITS = dict(
-    约数=r'约|大概|大致|接近|将近|左右|\b(?:about|approximately|approx|roughly|around)\b',
+    约数=r'约|~\s*[$€£¥]?\s*#|(?<![最附])近\s*#|(?<![\u3400-\u9fff])数\s*#|#\s*(?:多|余(?!额)|几)|大概|大致|接近|将近|左右|\b(?:about|approximately|approx|roughly|around)\b',
     地域或对象限制=r'仅限|只限|限于|限首个|仅适用|\b(?:only (?:for|in)|limited to customers)\b',
     除外条件=r'不含|不包括|除外|\b(?:excluding|except|not including)\b',
     优惠或试用=r'测试期|试用|首月|首年|限时|促销|含赠送|含赠额|内测|公测|\b(?:trial|beta|preview|promotion|first month)\b',
-    倍数=r'\d?\s*[倍]|\b(?:twice|double)\b',
+    倍数=r'#\s*x\b|\d?\s*[倍]|\b(?:twice|double)\b',
     额外=r'额外|另加|\b(?:additional|extra)\b',
     期限=r'截至|截止|有效期|\b(?:through|until|expires?)\b[^.;]{0,12}\d{4}',
 )
 
 
+RANGE_AFTER = re.compile(r'\s*(?:[A-Za-z%]+|小时|[天元次个])?\s*[-–—~～至到]\s*[$€£¥]?\s*\d')
 RANGE = re.compile(r'\d\s*(?:[A-Za-z%]+|小时|天)?\s*(?:[-–—~～至到]|\bto\b)\s*[$€£¥]?\s*$')
 
 
@@ -214,7 +215,7 @@ def sense(text, a, b):
         basis=find(own, BASIS),
         bases=find(text, BASIS),
         limits={k for k in find(whole, LIMITS) if k != '约数' or re.search(LIMITS[k], own, re.I)},
-        span=bool(RANGE.search(text[:a])),
+        span=bool(RANGE.search(text[:a]) or RANGE_AFTER.match(text[b:])),
         own=find(own),
         period=find(own) or find(text),
         upper=bool(UPPER.search(own)),
@@ -292,6 +293,16 @@ CN_NUMBER = re.compile(
 DAYS = re.compile(r'(?<![\d月.])(?<!月 )(\d+)\s*日(?![\u3400-\u9fff\d]|\s*\d)')
 
 
+ENGLISH = dict(zip('two three four five six seven eight nine ten eleven twelve'.split(), range(2, 13)))
+ENGLISH |= dict(fourteen=14, fifteen=15, twenty=20, thirty=30, forty=40, fifty=50, sixty=60, ninety=90)
+LONG_UNIT = r'(?:second|minute|hour|day|week|month|year|(?:kilo|mega|giga|tera|peta)byte|[KMGTP]i?B)s?\b'
+ENGLISH_NUMBER = re.compile(
+    rf'(?<![A-Za-z-])({"|".join(ENGLISH)})(?:[\s-]+(?={LONG_UNIT})|\s+(?=[a-z]{{3,}}s\b))', re.I
+)
+HALF = re.compile(rf'\bhalf an? (?={LONG_UNIT})|半(?=(?:天|年|小时))|半个(?=(?:月|小时))', re.I)
+HYPHEN = re.compile(rf'(?<=\d)-(?={LONG_UNIT})', re.I)
+
+
 def digits(text):
     """Write Chinese numerals in front of a unit as digits, so 七天 reads like 7 天."""
 
@@ -305,10 +316,13 @@ def digits(text):
         return total + now
 
     text = CN_NUMBER.sub(lambda m: f' {value(m[1])} ', text)
+    text = HYPHEN.sub(' ', ENGLISH_NUMBER.sub(lambda m: f'{ENGLISH[m[1].lower()]} ', text))
+    text = HALF.sub(lambda m: '0.5 个' if m[0] == '半个' and text[m.end()] == '月' else '0.5 ', text)
     return DAYS.sub(r'\1 天', text)
 
 
-YUAN = re.compile(r'\s*(?:元|人民币|CNY|RMB)')
+CODES = set(CURRENCIES.values())
+COUNTER = re.compile(r'\s*(' + '|'.join(sorted(COUNTERS, key=len, reverse=True)) + ')')
 
 
 def same_kind(text, s, line, cell=False):
@@ -319,29 +333,31 @@ def same_kind(text, s, line, cell=False):
 def _same_kind(text, unit, line, cell):
     """Numbers written with the same currency sign or unit as the rule's number: value, text, likeness of the words around it."""
     left, right = line.split('{value}')
-    money = re.search(r'[$€£¥]\s*$', left)
+    cash = money(left + '9' + right, len(left), len(left) + 1)
+    base, _ = measure(unit)
+    known = unit in FACTORS
     home = around(line, len(left), len(left) + 7)
+    noun = words_of(right[len(multiplier(right)[1]) :][:40])[:3]
     out = []
     for m in re.finditer(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![A-Za-z0-9_]*\d)', text):
         before, after = text[: m.start()], text[m.end() :]
         found = UNIT_WORD.match(after)
         kind = WORDS.get(found[1], found[1]) if found else None
-        if money:
-            ok = bool(re.search(r'(?<![A-Za-z])' + re.escape(money[0].strip()) + r'\s*$', before))  # S$ is not $
-            ok = ok or money[0].strip() == '¥' and bool(YUAN.match(after))
-        elif unit in FACTORS:
-            ok = kind is not None and FACTORS[kind][0] == FACTORS[unit][0]
+        times, word = multiplier(after) if not known else (1, '')
+        here_cash = money(text, *m.span())
+        if re.search(r'第\s*$', before) or re.match(r'\s*[%‰]', after) and unit not in ('%', '‰'):
+            continue
+        if known:
+            ok = kind is not None and FACTORS[kind][0] == base
+        elif cash or base in CODES:
+            ok = here_cash is not None and here_cash[0] == (cash[0] if cash else base)
+            if not cash and not here_cash:  # a bare price column
+                near = words_of(after[:40])[:3]
+                ok = not found and (bool(noun) and noun[0] in near or bool(near) and near[0] in noun)
         else:
             # The word after the number says what is counted: "10 snapshots", "16 CU".
-            want, near = words_of(right[:40])[:3], words_of(after[:40])[:3]
-            ok = unit in ('元', '人民币', 'CNY', 'RMB') and bool(
-                re.search(r'(?<![A-Za-z])(?:[¥￥]|CNY|RMB)\s*$', before) or YUAN.match(after)
-            )
-            ok = ok or (
-                not found
-                and not re.search(r'[$€£¥]\s*$', before)
-                and (bool(want) and want[0] in near or bool(near) and near[0] in want)
-            )
+            near = words_of(after[len(word) :][:40])[:3]
+            ok = not found and not here_cash and (bool(noun) and noun[0] in near or bool(near) and near[0] in noun)
         if not ok:
             continue
         here = around(text, m.start(), m.end())
@@ -349,8 +365,10 @@ def _same_kind(text, unit, line, cell):
         mine, theirs = plan_of(line, len(left), len(left) + 7), plan_of(text, m.start(), m.end())
         if mine and theirs and mine != theirs and not cell:
             continue  # in a table the heading names the plan
-        scale = FACTORS[kind][1] if kind and unit in FACTORS else FACTORS.get(unit, (unit, 1))[1]
-        raw = (money[0].strip() if money else '') + m[0] + (' ' + found[1] if found else '')
+        scale = FACTORS[kind][1] if known else times
+        raw = here_cash[2] if here_cash else m[0] + (word.rstrip() or (' ' + found[1] if found else ''))
+        if word and (counter := COUNTER.match(after[len(word) :])) and not here_cash:
+            raw += counter[1]
         sign = -1 if re.search(r'(?:^|[^\w)\]])[-−]\s*[$€£¥]?$', before) else 1
         if sign < 0:
             raw = '-' + raw
