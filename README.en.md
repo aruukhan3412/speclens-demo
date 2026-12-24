@@ -33,6 +33,12 @@ Standard mode flags changed scope for review and can block conflicting correctio
 
 Comparing documents with each other cannot catch a mistake made in all of them at once. An optional `policies.json` records values confirmed by an owner, and a rule links to one with `"policy": "pro-storage"`. The check then fails when documents agree with each other but not with the approved value. Changing an approved value requires a new `reason`, and the report lists the documents that still need an update. The program does not verify that the value is right or that anybody approved it; enforce that with CODEOWNERS and required reviews.
 
+Keep the policy ID stable when renaming a policy. Switching an existing rule to another ID blocks even when the values match. Both schema versions must be the integer 1.
+
+Nearby corrections include later sentences on the same line and up to three visible lines after the paragraph or table. A usage figure no longer ends that scan. Price corrections recognize common CNY, USD, EUR and GBP forms. A currency change requires review without conversion. For explicit effective dates such as “effective 2026-12-31”, standard mode warns before the date and checks the new amount on subsequent runs from that date, using the runner’s local calendar. No recheck is scheduled automatically.
+
+The `result` field in `coverage.json` distinguishes `pass`, `warning` and `blocked`. Check `enforced` for trial mode. The arrays `blocking_rules`, `warning_rules` and `unlinked_policies` identify affected IDs.
+
 Set the mode to `trial` to receive full reports without blocking merges. The setting takes effect only after it has been merged.
 
 ## Evidence and limits

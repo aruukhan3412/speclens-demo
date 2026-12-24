@@ -4,7 +4,7 @@ from collections import Counter
 from decimal import Decimal
 from datetime import date, datetime
 import argparse, difflib, html, json, os, re, sys
-from audit import FACTORS, WORDS, fingerprint
+from audit import FACTORS, WORDS, MONEY, fingerprint
 import doc_context, policy
 
 PATH=re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
@@ -384,6 +384,23 @@ LIMITS=dict(约数=r'约|大概|大致|接近|将近|左右|\b(?:about|approxima
 RANGE=re.compile(r'\d\s*(?:[A-Za-z%]+|小时|天)?\s*(?:[-–—~～至到]|\bto\b)\s*[$€£¥]?\s*$')
 DENY=re.compile(r'不再|并非|不是|取消|暂停|停止|停用|停售|废止|作废|暂不提供|已失效|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\b(?:no longer|not)\b',re.I)
 
+# Only dates attached to an effective-time phrase govern a nearby claim.
+EFFECTIVE = re.compile(
+    r'(?:自|从|将于|于|(?=20\d\d\s*年[^。]{1,14}日起)|\b(?:effective(?: on)?|starting|from|as of)\s+)'
+    r'\s*(20\d{2})(?:\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日|-(\d{2})-(\d{2}))(?!\d)', re.I)
+
+
+def effective_date(text):
+    matches = list(EFFECTIVE.finditer(text))
+    if not matches:
+        return None
+    year, month, day, iso_month, iso_day = matches[-1].groups()
+    try:
+        return date(int(year), int(month or iso_month), int(day or iso_day))
+    except ValueError:
+        return None
+
+
 def tense(text,a,b):
     """Whether the words tie this number to an earlier or a later time. The current value gives ''."""
     left=re.split(r'[。；;，,（(]|\.\s',text[:a])[-1]
@@ -395,6 +412,9 @@ def tense(text,a,b):
     if re.search(r'\bfrom\s*[$€£¥]?\s*$',left,re.I) and re.search(CHANGE,left,re.I) and re.search(r'\bto\b',right): return 'past'
     if PAST.search(left) or re.match(r'\s*\S{0,12}\s*(?:previously|before)\b',right): return 'past'
     whole=re.split(r'[。；;（(]|\.\s',text[:a])[-1]
+    stamp = effective_date(whole)
+    if stamp and stamp > date.today():
+        return stamp.isoformat()
     year=re.search(r'(20\d\d)\s*年[^。；，,]{0,10}(?:起|开始|后)|\b(?:starting|effective|from|as of)\b[^.;]{0,20}\b(20\d\d)\b',whole,re.I)
     if year and int(year[1] or year[2])>date.today().year: return (year[1] or year[2])+' 年起'
     return '未来' if SOON.search(left) else ''
@@ -747,6 +767,35 @@ def value_key(hit):
     return Decimal(hit['value'])
 
 
+CURRENCY = '|'.join(sorted(map(re.escape, MONEY), key=len, reverse=True))
+MONEY_AFTER = re.compile(r'\s*(' + CURRENCY + r')(?![A-Za-z])', re.I)
+MONEY_BEFORE = re.compile(r'(?<![A-Za-z])(' + CURRENCY + r')\s*$', re.I)
+
+
+def context_amount(text, match, hit):
+    """Return equivalent / different / currency / unrelated, never convert FX."""
+    before, after = text[:match.start()], text[match.end():]
+    amount = Decimal(match[0].replace(',', ''))
+    if hit['unit'] in MONEY:
+        money = MONEY_AFTER.match(after) or MONEY_BEFORE.search(before)
+        if not money:
+            return None
+        currency, scale = MONEY[money[1].upper()]
+        base, multiplier = MONEY[hit['unit']]
+        if currency != base:
+            return 'currency'
+        same = amount * scale == value_key(hit) * multiplier
+    else:
+        unit = UNIT_WORD.match(after)
+        if not unit:
+            return None
+        factor = FACTORS.get(WORDS.get(unit[1], unit[1]))
+        if not factor or factor[0] != hit['unit']:
+            return None
+        same = amount * factor[1] == value_key(hit)
+    return 'equivalent' if same else 'different'
+
+
 def context_changes(prev, cur, page, strict):
     """Review changed context, without treating it as a replacement fact."""
     if not cur or cur['state'] != 'match':
@@ -760,22 +809,24 @@ def context_changes(prev, cur, page, strict):
         for note in doc_context.changes(page(False, name) if name in prior else None, page(True, name),
                                         prior.get(name), hit, cur['scope']):
             text = digits(core(note['text']))
-            correction = equivalent = False
+            correction = equivalent = currency = False
+            future = None
             if not note['removed'] and doc_context.assertion(text):
                 for m in re.finditer(NUMBER, text):
-                    unit = UNIT_WORD.match(text[m.end():])
-                    effective = re.search(r'(?:将于|自|从)\s*(20\d\d)\s*年', text[:m.start()])
-                    if effective and int(effective[1]) > date.today().year:
+                    relation = context_amount(text, m, hit)
+                    if not relation:
                         continue
-                    if not unit or tense(text, *m.span()):
+                    stamp = effective_date(text[:m.start()])
+                    if stamp and stamp > date.today():
+                        future = stamp.isoformat()
                         continue
-                    factor = FACTORS.get(WORDS.get(unit[1], unit[1]))
-                    if factor and factor[0] == hit['unit']:
-                        amount = Decimal(m[0].replace(',', '')) * factor[1]
-                        if amount != value_key(hit):
-                            correction = True
-                            break
-                        equivalent = True
+                    if tense(text, *m.span()):
+                        continue
+                    if relation != 'equivalent':
+                        correction = True
+                        currency = relation == 'currency'
+                        break
+                    equivalent = True
             expired = not note['removed'] and bool(doc_context.expired(text))
             if (equivalent and not correction and not expired and not doc_context.LIMIT.search(text)
                     and not any(find_all(text, group) for group in (BASIS, LIMITS, PERIODS))
@@ -784,12 +835,14 @@ def context_changes(prev, cur, page, strict):
             if not correction and not expired and not note['removed'] and not doc_context.LIMIT.search(text):
                 if any(tense(text, *m.span()) == 'past' for m in re.finditer(NUMBER, text)):
                     continue
-            if not (correction or expired) and note['lifecycle'] in ('persistent','observed'):
+            if not (correction or expired or future) and note['lifecycle'] in ('persistent','observed'):
                 continue
             note['fingerprint'] = fingerprint([cur['scope'], name, note['kind'], text])
             note['blocking'] = bool(strict or correction or expired)
-            note['reason'] = ('附近存在不同数值的更正' if correction else
-                              '条款可能已失效' if expired else '适用范围可能变化')
+            note['reason'] = ('附近更正使用不同币种，需核对' if currency else
+                              '附近存在不同数值的更正' if correction else
+                              '条款可能已失效' if expired else
+                              f'计划于 {future} 生效，请确认' if future else '适用范围可能变化')
             results.append(note)
     return results
 
@@ -882,7 +935,7 @@ def compare(root,base=None):
         active = {n['fingerprint'] for n in context if n['blocking']}
         closed = []
         for note in prior_findings:
-            if note['fingerprint'] in active:
+            if not note['blocking'] or note['fingerprint'] in active:
                 continue
             verified = (cur and cur['state']=='match' and status!='contract_changed'
                         and any(h['file']==note['file'] and 'value' in h for h in cur['evidence']))
@@ -966,9 +1019,28 @@ def progress(x):
 def places(x):
     return '<br>'.join(cell(h['file'])+' 第 '+str(h['line'])+' 行' for h in x['pending']) or '无'
 
+def needs_attention(row):
+    return bool(row.get('hints') or row.get('context') or row.get('lost') or row.get('rewritten')
+                or (row.get('policy') or {}).get('changed')
+                or any(h.get('shift') for h in (row.get('current') or {}).get('evidence', [])))
+
+
+def verdict(rows, maybe=(), info=()):
+    failed = sum(map(failing, rows))
+    warned = sum(1 for row in rows if not failing(row) and needs_attention(row))
+    gaps = any(line.startswith('未关联任何规则的标准值') for line in info or ())
+    if failed:
+        return 'blocked', f'{failed} 条未通过'
+    if warned or maybe or gaps:
+        return 'warning', '未发现阻断项，仍有提示需要确认'
+    return 'pass', '已登记规则检查通过'
+
+
 def summary(rows,maybe=(),info=None,trial=False):
     bad=[r for r in rows if failing(r)]
-    lines=['## SpecLens 文档检查','',f'共 {len(rows)} 条规则，'+(f'**{len(bad)} 条未通过**' if bad else '全部通过 ✅'),'']
+    level, title = verdict(rows, maybe, info)
+    icon = {'blocked':'❌', 'warning':'⚠️', 'pass':'✅'}[level]
+    lines=['## SpecLens 文档检查','',f'共 {len(rows)} 条规则，{icon} **{title}**','']
     if trial: lines+=[TRIAL+(' ⚠️' if bad else ''),'']
     for row in bad:
         guard=row['prior_rule_on_current']
@@ -1053,7 +1125,9 @@ def marks(rows,maybe=()):
 def report(rows,maybe=(),info=(),trial=False):
     e=lambda v:html.escape(str(v))
     parts=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}section.bad{border-color:#c45b31}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}h2{margin:0 0 8px;font-size:20px}.miss{background:#fbe6df}.miss b{color:#a63f17}summary{cursor:pointer}small{color:#47657a}</style><h1>SpecLens 文档检查</h1>']
-    parts.append(f'<p>共 {len(rows)} 条规则，{sum(map(failing,rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'+('<p><b>试运行模式</b>：仅提示问题，不阻止合并。</p>' if trial else ''))
+    level, title = verdict(rows, maybe, info)
+    color = {'blocked':'#a63f17', 'warning':'#865500', 'pass':'#136a5b'}[level]
+    parts.append(f'<p>共 {len(rows)} 条规则，<strong style="color:{color}">{title}</strong>。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'+('<p><b>试运行模式</b>：仅提示问题，不阻止合并。</p>' if trial else ''))
     parts.append('<section><h2>产品规则覆盖情况</h2><p>每行列出登记来源。提示和未登记内容仍需单独查看。</p>'
                  '<table style="width:100%;text-align:left;overflow-wrap:anywhere">'
                  '<thead><tr><th>产品规则</th><th>标准值</th><th>来源与原值</th><th>检查结果</th></tr></thead><tbody>')
@@ -1063,7 +1137,7 @@ def report(rows,maybe=(),info=(),trial=False):
         for h in (current or {}).get('evidence', []):
             facts.append(f"{e(h['file'])} · {e(h.get('raw', '未核实'))}")
         title = e((current or row['before'])['scope'])
-        result = '需复核' if failing(row) else '有提示' if row.get('hints') or row.get('context') or row.get('lost') or row.get('rewritten') else LABELS[row['status']]
+        result = '需复核' if failing(row) else '有提示' if needs_attention(row) else LABELS[row['status']]
         parts.append(f"<tr><td>{title}</td><td>{e((row.get('policy') or {}).get('raw') or '未登记')}</td><td>{'<br>'.join(facts) or '规则已删除'}</td><td>{e(result)}</td></tr>")
     parts.append('</tbody></table></section>')
     labels=dict(match='相符',unmapped='发现规则未覆盖的同类说法',review='证据不足或单位不可比',conflict='冲突',introduced='本次引入冲突',persists='仍有冲突',aligned='已对齐',readable='恢复可读并相符',changed_together='两边同步更新',reduced='部分文档不再包含',removed='删除规则，无法复核',contract_changed='规则已改变，需核对范围')
@@ -1139,7 +1213,12 @@ def main():
         (args.out/'report.md').write_text(msg,encoding='utf8')
         (args.out/'report.html').write_text(report(rows,maybe,info,quiet),encoding='utf8')
         (args.out/'report.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf8')
-        (args.out/'coverage.json').write_text(json.dumps(dict(compared=bool(args.base),enforced=not quiet,rules=len(rules),files=sorted(files),skipped=[dict(file=a,reason=b) for a,b in skipped],reduced=[dict(h,rule=r['id']) for r in rows for h in r['lost']]),ensure_ascii=False,indent=2),encoding='utf8')
+        (args.out/'coverage.json').write_text(json.dumps(dict(
+            compared=bool(args.base), enforced=not quiet, result=verdict(rows,maybe,info)[0],
+            blocking_rules=[r['id'] for r in rows if failing(r)],
+            warning_rules=[r['id'] for r in rows if not failing(r) and needs_attention(r)],
+            unlinked_policies=loose, rules_with_policy=sum(bool(r.get('policy')) for r in rules.values()),
+            rules=len(rules),files=sorted(files),skipped=[dict(file=a,reason=b) for a,b in skipped],reduced=[dict(h,rule=r['id']) for r in rows for h in r['lost']]),ensure_ascii=False,indent=2),encoding='utf8')
         if args.summary:
             with args.summary.open('a',encoding='utf8') as f: f.write(msg)
         sys.stdout.reconfigure(encoding='utf8')
