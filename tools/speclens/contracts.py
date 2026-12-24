@@ -4,13 +4,13 @@ import json
 import re
 
 import policy
-from audit import FACTORS, WORDS
-from documents import UNIT_WORD, read, relative_path, unique
+from documents import UNIT_WORD, clean, core, page_lines, read, relative_path, unique
+from units import WORDS, measure, multiplier
 
 TYPES = dict(
     top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore', 'plans'},
     rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy', 'terms'},
-    source={'file', 'line', 'unit', 'values', 'column', 'note'},
+    source={'file', 'line', 'unit', 'values', 'column', 'note', 'after'},
 )
 
 
@@ -126,6 +126,7 @@ def validate(rule):
         relative_path(s['file'])
         if not isinstance(s.get('column', ''), str):
             raise ValueError(s['file'] + ': column must be the text of a table heading')
+        anchors(s)
         for line in templates(s):
             if line.count('{value}') != 1 or len(line) > 1000 or not line.replace('{value}', '').strip():
                 raise ValueError(s['file'] + ': each line needs one {value} and fixed context')
@@ -134,7 +135,9 @@ def validate(rule):
                 seen = UNIT_WORD.match(line.split('{value}')[1])
                 if seen and WORDS.get(seen[1], seen[1]) != unit_of(s):
                     raise ValueError(f'{s["file"]}: text says {seen[1]!r} but unit is {s["unit"]!r}')
-        base = 'enum' if s.get('values') is not None else FACTORS.get(unit_of(s), (unit_of(s), 1))[0]
+        if s.get('values') is None and len({multiplier(core(x).split('{value}')[1])[0] for x in templates(s)}) > 1:
+            raise ValueError(s['file'] + ': the lines of one source must use the same multiplier')
+        base = 'enum' if s.get('values') is not None else measure(unit_of(s))[0]
         kinds[s['file']] = base
     if len(set(kinds.values())) > 1:
         raise ValueError('Units cannot be compared: ' + ', '.join(f'{f}={u}' for f, u in kinds.items()))
@@ -150,6 +153,29 @@ def templates(s):
     lines = line if isinstance(line, list) else [line]
     if not lines or any(not isinstance(x, str) for x in lines):
         raise ValueError('line must be text or a list of texts')
+    return lines
+
+
+def anchors(s):
+    after = s.get('after', [])
+    after = [after] if isinstance(after, str) else after
+    if not isinstance(after, list) or any(not isinstance(x, str) or not x.strip() for x in after):
+        raise ValueError(s['file'] + ': after must be text or a list of texts')
+    return after
+
+
+def source_lines(root, s):
+    """The part of a page that a source may read: all of it, or what follows its `after` lines.
+
+    The first anchor must be unique. Each further one is looked for below the one before it."""
+    lines = page_lines(root, s['file'])
+    for i, text in enumerate(anchors(s)):
+        at = [k for k, (_, t) in enumerate(lines) if clean(text) in t]
+        if not at:
+            raise ValueError(f'No line matches the rule: 未找到定位文字“{text}”')
+        if len(at) > 1 and not i:
+            raise ValueError(f'定位文字“{text}”出现多次，请改用唯一的文字')
+        lines = lines[at[0] + 1 :]
     return lines
 
 

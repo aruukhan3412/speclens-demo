@@ -7,8 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import doc_context
-from audit import FACTORS
-from contracts import templates, unit_of
+from contracts import source_lines, templates, unit_of
 from documents import (
     DOCS,
     NUMBER,
@@ -18,12 +17,12 @@ from documents import (
     clean,
     core,
     headings,
+    page_lines,
     paragraphs,
     pieces,
     pin,
-    read,
-    visible,
 )
+from units import COUNTERS, FACTORS, measure, money, multiplier
 from wording import (
     PLAN_WORD,
     TERMS,
@@ -72,7 +71,7 @@ def with_columns(root, rule):
         if 'column' not in s and s.get('values') is None and len(lines) == 1 and lines[0].startswith('|'):
             try:
                 n = field(root, s)['line']
-                head = headings(list(visible(read(root, s['file'])))).get(n)
+                head = headings(source_lines(root, s)).get(n)
                 at = next(i for i, c in enumerate(cells_of(core(lines[0]))) if '{value}' in c)
                 if head and at < len(head) and head[at] and head.count(head[at]) == 1:
                     s = dict(s, column=head[at])
@@ -80,6 +79,25 @@ def with_columns(root, rule):
                 pass
         out.append(s)
     return dict(rule, sources=out)
+
+
+def line_scale(s):
+    """The rule's own sentence may multiply the number: "{value} 万次" counted in 次."""
+    if measure(unit_of(s))[1] != 1 or unit_of(s) in FACTORS:
+        return 1
+    return multiplier(core(templates(s)[0]).split('{value}')[1])[0]
+
+
+def as_written(line, raw, s):
+    """The number with its unit, for people: "64 TB", "¥99", "10 万次". Not just "64"."""
+    left, right = core(line).split('{value}')
+    if cash := money(left + raw + right, len(left), len(left) + len(raw)):
+        return cash[2]
+    word = multiplier(right)[1]
+    unit = UNIT_WORD.match(right[len(word) :]) or COUNTER.match(right[len(word) :])
+    if unit:
+        return raw + (word.rstrip() + unit[1] if word else ' ' + unit[1])
+    return raw + (word.rstrip() or (' ' + s['unit'] if unit_of(s) in FACTORS else ''))
 
 
 def field(root, s):
@@ -97,7 +115,7 @@ def field(root, s):
         return re.compile(left + '(' + token + ')' + right)
 
     patterns = [pattern(x) for x in templates(s)]
-    raw_lines = list(visible(read(root, s['file'])))
+    raw_lines = source_lines(root, s)
     lines = [x for x in raw_lines if x[1]]
     found = []
     if s.get('column') and values is None and templates(s)[0].startswith('|'):
@@ -120,6 +138,8 @@ def field(root, s):
                     break
         if found:
             break
+    if s.get('after'):
+        found = found[:1]
     if not found:
         near = difflib.get_close_matches(core(templates(s)[0]), [t for _, t in lines], 1, 0.5)
         hint = next((f'. Closest is line {n}: {t}' for n, t in lines if near and t == near[0]), '')
@@ -147,13 +167,10 @@ def field(root, s):
     if values is not None:
         unit, value = 'enum', values[raw]
     else:
-        unit, scale = FACTORS.get(unit_of(s), (unit_of(s), 1))
-        value = Decimal(raw.replace(',', '')) * scale
+        unit, scale = measure(unit_of(s))
+        value = Decimal(raw.replace(',', '')) * scale * line_scale(s)
     if values is None:
-        # Show the unit when it stands next to the number: "64 TB", not "64".
-        near = next((line.split('{value}')[1] for line in templates(s)), '')
-        m = UNIT_WORD.match(near)
-        raw += ' ' + m[1] if m else ' ' + s['unit'] if unit_of(s) in FACTORS else ''
+        raw = as_written(templates(s)[0], raw, s)
     if unit != 'enum':
         value = format(value.normalize(), 'f')
     return dict(
@@ -164,10 +181,14 @@ def field(root, s):
         raw=raw,
         unit=unit,
         value=str(value),
+        noun=core(templates(s)[0])
+        .split('{value}')[1][:20]
+        .removeprefix(multiplier(core(templates(s)[0]).split('{value}')[1])[1]),
         **(dict(heading=[s['column'], renamed]) if renamed else {}),
     )
 
 
+COUNTER = re.compile(r'\s*(' + '|'.join(sorted(COUNTERS, key=len, reverse=True)) + ')')
 NEAR = 0.7  # how much of the old sentence must remain before a missing number is questioned
 
 
@@ -194,8 +215,8 @@ def reworded(root, rule, s, taken):
     best, close_by = [], []
     for name in files:
         try:
-            raw = list(visible(read(root, name)))
-        except Unreadable:
+            raw = source_lines(root, dict(s, file=name))
+        except (Unreadable, ValueError):
             continue
         heads = headings(raw) if s.get('column') else {}
         seen = set()
@@ -360,7 +381,7 @@ def strays(root, rule, hits):
         {p.relative_to(root).as_posix() for g in rule.get('scan', []) for p in root.glob(g) if p.is_file()}
     ):
         try:
-            lines = list(visible(read(root, name)))
+            lines = page_lines(root, name)
         except ValueError as err:
             out.append(dict(file=name, error='Cannot scan: ' + str(err)))
             continue
@@ -425,7 +446,7 @@ def check(root, rule):
         for i, (s, h) in enumerate(zip(rule['sources'], hits)):
             if h.get('error', '').startswith(('No line', 'Missing')):
                 if new := reworded(root, rule, s, taken):
-                    hits[i] = dict(new, unit=FACTORS.get(unit_of(s), (unit_of(s), 1))[0])
+                    hits[i] = dict(new, unit=measure(unit_of(s))[0])
                 else:
                     h['gone'] = '文档不存在' if h['error'].startswith('Missing') else '未找到对应语句'
         settle(hits)

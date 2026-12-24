@@ -9,9 +9,9 @@ from bisect import bisect_right
 from decimal import Decimal
 from functools import lru_cache
 
-from audit import FACTORS, WORDS
 from documents import NUMBER, UNIT_WORD, cells_of, clean, core, pieces
-from wording import LOWER, PERIODS, digits, tense
+from units import CURRENCIES, FACTORS, WORDS, measure, money, multiplier
+from wording import CN, LOWER, PERIODS, digits, tense
 
 # Traditional characters used by the words below.
 SIMPLE = str.maketrans(
@@ -39,20 +39,24 @@ TOPICS = {
 # In a sentence, the amount must be stated as an allowance. Tables and attributes state it by their layout.
 ALLOWANCE = {
     'storage': r'上限|最大|最高|最多|至多|限额|额度|容量|空间|可达|可用|可以|达到|开到|升至|提升|提高|调整|增至|能|支持|提供|包含|[为是有]|[：:]|'
-    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|offers?|is|are|gets?|with|quota|capped)\b',
+    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|offers?|gives?|provides?|have|has|is|are|gets?|with|quota|capped)\b',
     'backup': r'保留|保存|留存|最近|以内|内的|任意|\b(?:kept|keep|retain(?:ed)?|retention|last|past|any)\b',
 }
 ALLOWANCE['traffic'] = ALLOWANCE['storage'] + r'|送|每个?月'
 ALLOWANCE['price'] = r''
+ALLOWANCE['count'] = (
+    r'上限|最多|至多|限额|额度|可|支持|包含|含|提供|限制|限|允许|[：:]|'
+    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|allows?|gets?|can|offers?|with)\b'
+)
 RATE = re.compile(r'\s*(?:/\s*s(?:ec)?\b|/\s*秒|ps\b|每秒)', re.I)
 MONTH = 30 * FACTORS['day'][1]
 # These amounts are real, but they measure something else.
 OTHER = re.compile(
     r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|分片|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
     r'已用|已使用|用了|使用了|剩余|还剩|用量|平均|日均|通常|大约需要|耗时|过程|吞吐|告警|提醒|阈值|步长|'
-    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|试用|体验期|迁移|约需|去年|上一?年度|'
+    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|试用|体验期|迁移|约需|去年|上一?年度|已有|上线|每[个台](?!月)|'
     r'超出部分|超额|每\s*[GTM]B|/\s*[GTM]B|例如|示例|假设|如果|折扣|优惠|立减|省|退款|不再|并非|不是|'
-    r'\b(?:default|initial|per file|file size|upload|import|memory|ram|cache|used|usage|remaining|overage|'
+    r'\b(?:default|initial|each(?! month)|per file|file size|upload|import|memory|ram|cache|used|usage|remaining|overage|'
     r'additional|extra|per [GTM]B|example|suppose|if|discount|refund|save|no longer|not)\b',
     re.I,
 )
@@ -60,27 +64,29 @@ METERED = re.compile(
     r'(?:/|\bper\s+)\s*(?!mo|user|seat|月|用户|人)[A-Za-z\u3400-\u9fff]|每\s*(?!个?月|人|用户|席)', re.I
 )
 YEARLY = re.compile(r'年付|按年|' + PERIODS['年'], re.I)
-CURRENCY = {'¥': 'CNY', '￥': 'CNY', '元': 'CNY', '人民币': 'CNY', 'CNY': 'CNY', 'RMB': 'CNY'}
-CURRENCY |= {'$': 'USD', '美元': 'USD', 'USD': 'USD', '€': 'EUR', '欧元': 'EUR', 'EUR': 'EUR'}
-CURRENCY |= {'£': 'GBP', '英镑': 'GBP', 'GBP': 'GBP'}
-SIGN = re.compile(r'(?<![A-Za-z])([¥￥$€£]|CNY|RMB|USD|EUR|GBP)\s*$')
-SUFFIX = re.compile(r'\s*(万)?\s*(人民币|美元|欧元|英镑|元|CNY|RMB|USD|EUR|GBP)')
 AMOUNT = re.compile(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![0-9])')
 CELL = re.compile(r'<(t[hd])\b[^>]*>(.*?)</\1\s*>', re.I | re.S)
 ATTRIBUTE = re.compile(r'([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|\{\s*["\'`]?([^{}"\'`]*)["\'`]?\s*\})')
 
 
+# "十五个项目". A lone "一个" or "每三个" is not an amount.
+COUNTED = re.compile(
+    r'(?<![第每近几数一二两三四五六七八九十百零\d])([二两三四五六七八九十百零]|[一二两三四五六七八九十百零]{2,})(?=\s*[个名位人次条项台张席](?!月))'
+)
+
+
+def chinese_number(text):
+    total = now = 0
+    for c in text:
+        if CN[c] >= 10:
+            total, now = total + (now or 1) * CN[c], 0
+        else:
+            now = CN[c]
+    return total + now
+
+
 def simplify(text):
-    return digits(clean(text).translate(SIMPLE))
-
-
-def money(text, a, b):
-    """Currency and scale of the number at text[a:b], or None."""
-    after = SUFFIX.match(text[b:])
-    if after:
-        return CURRENCY[after[2]], 10000 if after[1] else 1, after[0]
-    before = SIGN.search(text[:a])
-    return (CURRENCY[before[1]], 1, '') if before else None
+    return COUNTED.sub(lambda m: str(chinese_number(m[1])), digits(clean(text).translate(SIMPLE)))
 
 
 # Sloppy spellings that a reader still understands: 64T, 64 tb, 64 太字节.
@@ -107,9 +113,7 @@ def amounts(text):
         unit = UNIT_WORD.match(text[m.end() :])
         value = Decimal(m[0].replace(',', ''))
         if cash := money(text, *m.span()):
-            sign = SIGN.search(text[: m.start()])
-            raw = (sign[1] if sign and not cash[2] else '') + m[0] + cash[2]
-            out.append(('money', value * cash[1], cash[0], raw, *m.span()))
+            out.append(('money', value * cash[1], cash[0], cash[2].strip(), *m.span()))
         elif unit:
             base, scale = FACTORS[WORDS.get(unit[1], unit[1])]
             out.append((base, value * scale, base, f'{m[0]} {unit[1]}', *m.span()))
@@ -248,7 +252,8 @@ class Vocabulary:
         units = sorted({s['unit'] for s in rule['sources'] if s.get('values') is None})
         if not units:
             return None
-        return CURRENCY.get(units[0]) or FACTORS.get(WORDS.get(units[0], units[0]), (None,))[0]
+        base = measure(units[0])[0]
+        return base if base in CURRENCIES.values() or base in {b for b, _ in FACTORS.values()} else None
 
     def subject(self, rule):
         """Topic, plan and dimension of a rule, or None when its title does not name them clearly."""
@@ -264,7 +269,7 @@ class Vocabulary:
         want = TOPICS[topic][0]
         if want == 'money' and METERED.search(' '.join(str(s['line']) for s in rule['sources'])):
             return None  # a price per GB or per hour is not the price of the plan
-        if kind != want and not (want == 'money' and kind in CURRENCY.values()):
+        if kind != want and not (want == 'money' and kind in CURRENCIES.values()):
             return None
         return topic, plan, kind
 
@@ -275,17 +280,20 @@ class Vocabulary:
                 continue
             name = self.topics[topic]
             for m in AMOUNT.finditer(text):
-                after = re.match(
-                    rf'\s*(?:[个位名人次条项份台只张]\s*)?(?:[A-Za-z]+\s+)?(?:{name})', text[m.end() :], re.I
+                scale, word = multiplier(text[m.end() :])
+                end = m.end() + len(word)
+                rest, counter = text[end:], r'(?:[个位名人次条项份台只张]\s*)?'
+                after = re.match(rf'\s*{counter}(?:(?!per|each)[A-Za-z]+\s+)?(?:{name})', rest, re.I)
+                before = re.search(
+                    rf'(?<!每)(?<!每个)(?<!每位)(?<!per )(?<!each )(?:{name})[^，,；;。\d]{{0,12}}$',
+                    text[: m.start()],
+                    re.I,
                 )
-                before = re.search(rf'(?:{name})[^，,；;。\d]{{0,12}}$', text[: m.start()], re.I) and re.match(
-                    r'\s*(?:[个位名人次条项份台只张]|[。，,；;）)]|$)', text[m.end() :]
-                )
-                alone = re.search(name, context, re.I) and re.fullmatch(
-                    r'\s*[个位名人次条项份台只张]?\s*', text[m.end() :]
-                )
-                if after or before or alone:
-                    yield topic, 'count', Decimal(m[0].replace(',', '')), 'count', m[0], *m.span()
+                before = before and re.match(rf'\s*{counter}(?:[。，,；;）)\].]|$)', rest)
+                alone = re.search(name, context, re.I) and re.fullmatch(rf'\s*{counter}', rest)
+                if alone or (after or before) and re.search(ALLOWANCE['count'], text, re.I):
+                    raw = text[m.start() : end].strip()
+                    yield topic, 'count', Decimal(m[0].replace(',', '')) * scale, 'count', raw, *m.span()
 
     def statements(self, lines):
         """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
@@ -309,7 +317,7 @@ class Vocabulary:
                 owner.pop('list', None)
                 if t.endswith(('：', ':')) and len(plan) == 1:
                     owner['list'] = min(plan)
-            if t.startswith('|') or not re.search(r'\d|[一二两三四五六七八九十]|不限|无限|unlimited', t, re.I):
+            if t.startswith('|') or not re.search(r'\d|不限|无限|unlimited', simplify(t), re.I):
                 continue
             above = owner.get('list') or next(
                 (owner[k] for k in sorted((k for k in owner if k != 'list'), reverse=True)), ''
@@ -371,7 +379,11 @@ class Vocabulary:
                     continue
                 elif kind == 'ms' and re.search(r'每\s*$|\bevery\s*$', text[:a], re.I):
                     continue  # "every 7 days" is a schedule, not a retention period
-                if topic and plan and (context or re.search(ALLOWANCE.get(topic, ''), text, re.I)):
+                if (
+                    topic
+                    and plan
+                    and (context or value.is_infinite() or re.search(ALLOWANCE.get(topic, ''), text, re.I))
+                ):
                     when = tense(text, a, b)
                     out.append(
                         dict(
