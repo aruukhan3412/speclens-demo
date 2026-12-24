@@ -43,19 +43,22 @@ class Hints(unittest.TestCase):
         with open((side or self.root) / name, 'a', encoding='utf8') as f:
             f.write(f'\n\n{text}\n')
 
-    def run_it(self, hints=(), key=KEY, stop='end_turn', error=None, old=(), pr=True):
+    def run_it(self, hints=(), key=KEY, stop='stop', error=None, old=(), pr=True, blank=0):
         self.calls = []
 
         def send(url, body, headers, method='POST', tries=3):
             self.calls.append((method, url, body, headers))
-            if 'anthropic' in url:
+            if 'deepseek' in url:
                 if error:
                     raise error
                 text = json.dumps(dict(hints=list(hints)), ensure_ascii=False)
-                return dict(stop_reason=stop, content=[dict(type='thinking'), dict(type='text', text=text)], usage={})
+                if len(self.asked()) <= blank:
+                    text = '   '
+                message = dict(content=text, reasoning_content='…')
+                return dict(choices=[dict(finish_reason=stop, message=message)], usage={})
             return list(old) if method == 'GET' else {}
 
-        env = dict(ANTHROPIC_API_KEY=key, GITHUB_REPOSITORY='a/b', GITHUB_TOKEN='t', PR_NUMBER='7' if pr else '')
+        env = dict(DEEPSEEK_API_KEY=key, GITHUB_REPOSITORY='a/b', GITHUB_TOKEN='t', PR_NUMBER='7' if pr else '')
         out = io.StringIO()
         with mock.patch.object(ai_hint, 'send', send), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
             os.environ.pop('GITHUB_STEP_SUMMARY', None)
@@ -65,10 +68,10 @@ class Hints(unittest.TestCase):
         return out.getvalue()
 
     def asked(self):
-        return [c for c in self.calls if 'anthropic' in c[1]]
+        return [c for c in self.calls if 'deepseek' in c[1]]
 
     def posted(self):
-        return [c for c in self.calls if c[0] in ('POST', 'PATCH') and 'anthropic' not in c[1]]
+        return [c for c in self.calls if c[0] in ('POST', 'PATCH') and 'deepseek' not in c[1]]
 
     def test_a_real_contradiction_is_posted_with_its_lines(self):
         out = self.run_it([REAL])
@@ -119,13 +122,21 @@ class Hints(unittest.TestCase):
 
     def test_failures_are_reported_and_never_fail_the_run(self):
         mine = dict(id=5, body=ai_hint.MARK, user=dict(login='github-actions[bot]'))
-        wrong = urllib.error.HTTPError('https://api.anthropic.com', 401, 'x', {}, None)
+        wrong = urllib.error.HTTPError('https://api.deepseek.com', 401, 'x', {}, None)
         self.assertIn('API key 无效', self.run_it(error=wrong, old=[mine]))
         self.assertIn('没有结果', self.posted()[0][2]['body'])
         self.assertIn('连接不上', self.run_it(error=urllib.error.URLError('x')))
         self.assertEqual(self.posted(), [])
-        self.assertIn('没有给出完整回答', self.run_it(stop='max_tokens'))
-        self.assertIn('程序出错', self.run_it([dict(problem='x')]))
+        self.assertIn('没有给出完整回答', self.run_it(stop='length'))
+        for bad in (dict(problem='x'), 'x', dict(REAL, problem=3), dict(REAL, places=None)):
+            self.assertIn('格式不对', self.run_it([bad]))
+        empty = urllib.error.HTTPError('https://api.deepseek.com', 402, 'x', {}, None)
+        self.assertIn('余额不足', self.run_it(error=empty))
+
+    def test_a_blank_answer_is_asked_again_once(self):
+        self.assertIn('本次改动带来', self.run_it([REAL], blank=1))
+        self.assertIn('格式不对', self.run_it([REAL], blank=2))
+        self.assertEqual(len(self.asked()), 2)
 
     def test_links_out_of_the_project_are_not_read(self):
         secret = self.root.parent / 'secret.md'

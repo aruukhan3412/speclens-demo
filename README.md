@@ -227,7 +227,7 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 ## AI 提醒（可选）
 
-规则只检查登记过的内容。`docs/` 有改动时，`.github/workflows/ai-hint.yml` 会请 Claude 查找规则没有覆盖的矛盾，并在合并请求中留言。
+规则只检查登记过的内容。`docs/` 有改动时，`.github/workflows/ai-hint.yml` 会请 DeepSeek 查找规则没有覆盖的矛盾，并在合并请求中留言。
 
 | | 固定规则 | AI 提醒 |
 | --- | --- | --- |
@@ -236,14 +236,14 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 | 结果 | 每次相同 | 可能有差异 |
 | 费用 | 无 | 按用量付费 |
 
-**启用**：在仓库 Settings → Secrets and variables → Actions 中新建名为 `ANTHROPIC_API_KEY` 的 Secret。没有设置时自动跳过。默认模型为 `claude-sonnet-5-6`，可用同一页面的变量 `SPECLENS_AI_MODEL` 更换。
+**启用**：在仓库 Settings → Secrets and variables → Actions 中新建名为 `DEEPSEEK_API_KEY` 的 Secret。没有设置时自动跳过。默认模型为 `deepseek-flash`，可用同一页面的变量 `SPECLENS_AI_MODEL` 更换。
 
 - AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 5 条。
 - 引用真实不代表结论正确，仍需人工确认。
 - 余额不足、网络异常或回答不完整时，只说明原因，不影响合并。请勿将此检查设为必需。
-- 文档、标准值与改动内容会发送给 Anthropic。内部文档请先取得许可。
+- 文档、标准值与改动内容会发送给 DeepSeek。内部文档请先取得许可。
 - 来自复刻仓库的合并请求不会运行，也接触不到密钥。拥有写入权限的成员可以修改工作流并读取密钥，请只授权可信的人。
-- 测试使用模拟回答，未测量真实文档中的发现率。
+- 测试使用模拟回答，未测量真实文档中的发现率。下文“与大模型的对照”使用的是 Claude Sonnet，结果不能直接用于 DeepSeek。
 
 ## 演示场景
 
