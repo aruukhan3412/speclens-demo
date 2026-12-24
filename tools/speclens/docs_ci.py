@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import traceback
 from datetime import datetime
@@ -111,7 +112,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -132,6 +133,8 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
     if beyond := outside(root, rules, settings(root)['scan']):
         more = f' 等 {len(beyond)} 份' if len(beyond) > 5 else ''
         info.append(f'扫描范围以外的文档：{"、".join(beyond[:5])}{more}。如需纳入，请在 speclens.json 的 scan 中登记')
+    if images := pictures(root, doc_files(root, rules, settings(root)['scan'])):
+        info.append(f'文档中有 {images} 张图片。图片中的文字不在检查范围内，请人工核对')
     for r in rows:
         for h in r['history']:
             outcome = '本次未再检出' if h['lifecycle'] == 'cleared' else '缺少可比证据'
@@ -153,6 +156,15 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
     if not quiet and json.loads(read(root, 'speclens.json')).get('mode') == 'trial':
         info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
     return info
+
+
+def pictures(root, files):
+    """Images are not read. Saying how many there are keeps that from being forgotten."""
+    count = 0
+    for p in files:
+        if p.suffix.lower() in DOCS and not p.is_symlink() and p.stat().st_size < 2000000:
+            count += len(re.findall(r'!\[[^\]]*\]\(|<(?:img|Image)\b', p.read_text(encoding='utf8', errors='replace')))
+    return count
 
 
 def write_reports(out, rows, maybe, info, quiet, message, details, notices):
@@ -177,9 +189,9 @@ def main():
     try:
         if out.exists():
             raise ValueError(f'输出目录已存在，请换一个新目录，或省略 --out：{out}')
-        rules, skipped = contracts(root), []
+        rules, skipped, unclear = contracts(root), [], []
         rows = compare(root, base)
-        maybe = hints(root, base, rows, rules, skipped)
+        maybe = hints(root, base, rows, rules, skipped, unclear)
         quiet = trial(root, base)
         for r in rows:
             r['hints'] = [h for h in maybe if h['id'] == r['id']]
@@ -188,7 +200,7 @@ def main():
         guarded = guarded_changes(root, base) if base else []
         weaker = loosened(root, base) if base else []
         weaker += [f'未能检查 {name}：{why}' for name, why in skipped if why not in ('更新日志', '不支持的格式')]
-        message = summary(rows, maybe, info, quiet, guarded, weaker)
+        message = summary(rows, maybe, info, quiet, guarded, weaker, unclear)
         details = dict(
             version=VERSION,
             compared=bool(base),
@@ -197,6 +209,7 @@ def main():
             warning_rules=[r['id'] for r in rows if not failing(r) and needs_attention(r)],
             guarded_changes=guarded,
             loosened=weaker,
+            unread=unclear,
             enforced=not quiet,
             rules=len(rules),
             files=sorted({s['file'] for r in rules.values() for s in r['sources']}),
