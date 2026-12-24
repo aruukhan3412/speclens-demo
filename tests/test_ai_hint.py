@@ -106,10 +106,24 @@ class Hints(unittest.TestCase):
         self.assertEqual(out.count('- 建议'), 10)
         self.assertIn('还有 3 处没有列出', out)
 
+    def test_registered_sentences_of_different_rules_are_shown(self):
+        pages = {n: (self.root / n).read_text(encoding='utf8').splitlines() for n in ('docs/faq.md', 'docs/backup.md')}
+        traffic = next(x for x in pages['docs/faq.md'] if '250' in x)
+        backup = next(x for x in pages['docs/backup.md'] if '168' in x)
+        self.assertIn('退款说法不一致', self.run_it([hint(('docs/faq.md', traffic), ('docs/backup.md', backup))]))
+
+    def test_an_ignored_sentence_is_not_reported_again(self):
+        config = json.loads((self.root / 'speclens.json').read_text(encoding='utf8'))
+        config['ignore'] = [dict(file='docs/faq.md', text=FAQ, reason='已确认')]
+        (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+        self.assertIn('没有发现规则以外的矛盾', self.run_it([REAL]))
+
     def test_an_older_contradiction_is_marked(self):
         self.write('docs/faq.md', FAQ, self.base)
         self.write('docs/backup.md', '备份可以手动下载。')
-        self.assertIn('原来就有', self.run_it([REAL]))
+        out = self.run_it([REAL])
+        self.assertIn('原来就有', out)
+        self.assertEqual((out.count('<details>'), out.count('</details>')), (1, 1))
 
     def test_model_text_cannot_mention_link_or_format(self):
         out = self.run_it([dict(REAL, problem='@someone <img src=x> [点这里](https://evil.example/a)\n# 标题')])
@@ -138,7 +152,8 @@ class Hints(unittest.TestCase):
         self.assertIn('没有结果', self.posted()[0][2]['body'])
         self.assertIn('连接不上', self.run_it(error=urllib.error.URLError('x')))
         self.assertEqual(self.posted(), [])
-        self.assertIn('没有给出完整回答', self.run_it(stop='length'))
+        self.assertIn('没有答完', self.run_it(stop='length'))
+        self.assertIn('没有给出完整回答', self.run_it(stop='content_filter'))
         for bad in (dict(problem='x'), 'x', dict(REAL, problem=3), dict(REAL, places=None)):
             self.assertIn('格式不对', self.run_it([bad]))
         empty = urllib.error.HTTPError('https://api.deepseek.com', 402, 'x', {}, None)

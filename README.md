@@ -227,7 +227,7 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 ## AI 提醒（可选）
 
-规则只检查登记过的内容。`docs/` 有改动时，`.github/workflows/ai-hint.yml` 会请 DeepSeek 查找规则没有覆盖的矛盾，并在合并请求中留言。
+规则只检查登记过的内容。文档有改动时，`.github/workflows/ai-hint.yml` 会请 DeepSeek 查找规则没有覆盖的矛盾，并在合并请求中留言。
 
 | | 固定规则 | AI 提醒 |
 | --- | --- | --- |
@@ -240,6 +240,7 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 - AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 10 条，超出时注明数量。
 - 引用真实不代表结论正确，仍需人工确认。
+- 确认是误报时，把其中一句原文登记到 `speclens.json` 的 `ignore`，以后不再提醒。原来就有的矛盾会折叠显示。
 - 余额不足、网络异常或回答不完整时，只说明原因，不影响合并。请勿将此检查设为必需。
 - 文档、标准值与改动内容会发送给 DeepSeek。内部文档请先取得许可。
 - 来自复刻仓库的合并请求不会运行，也接触不到密钥。拥有写入权限的成员可以修改工作流并读取密钥，请只授权可信的人。
