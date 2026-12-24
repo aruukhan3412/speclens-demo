@@ -147,6 +147,29 @@ DENY = re.compile(
 )
 
 
+# Only dates attached to an effective-time phrase govern a nearby claim.
+EFFECTIVE = re.compile(
+    r'(?:自|从|将于|于|(?=20\d\d\s*年[^。]{1,14}日起)|\b(?:effective(?: on)?|starting|from|as of)\s+)'
+    r'\s*(20\d{2})(?:\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日|-(\d{2})-(\d{2}))(?!\d)',
+    re.I,
+)
+
+
+def today():
+    return date.today()
+
+
+def effective_date(text):
+    matches = list(EFFECTIVE.finditer(text))
+    if not matches:
+        return None
+    year, month, day, iso_month, iso_day = matches[-1].groups()
+    try:
+        return date(int(year), int(month or iso_month), int(day or iso_day))
+    except ValueError:
+        return None
+
+
 def tense(text, a, b):
     """Whether the words tie this number to an earlier or a later time. The current value gives ''."""
     left = re.split(r'[。；;，,（(]|\.\s', text[:a])[-1]
@@ -169,12 +192,15 @@ def tense(text, a, b):
     if PAST.search(left) or re.match(r'\s*\S{0,12}\s*(?:previously|before)\b', right):
         return 'past'
     whole = re.split(r'[。；;（(]|\.\s', text[:a])[-1]
+    stamp = effective_date(whole)
+    if stamp and stamp > today():
+        return stamp.isoformat()
     year = re.search(
         r'(20\d\d)\s*年[^。；，,]{0,10}(?:起|开始|后)|\b(?:starting|effective|from|as of)\b[^.;]{0,20}\b(20\d\d)\b',
         whole,
         re.I,
     )
-    if year and int(year[1] or year[2]) > date.today().year:
+    if year and int(year[1] or year[2]) > today().year:
         return (year[1] or year[2]) + ' 年起'
     return '未来' if SOON.search(left) else ''
 

@@ -3,14 +3,13 @@
 import os
 import re
 from collections import Counter
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import doc_context
 import mentions
 import policy
-from audit import FACTORS, WORDS, fingerprint
+from audit import FACTORS, MONEY, WORDS, fingerprint
 from contracts import contracts, policies, settings, templates, unit_of
 from documents import DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
 from facts import check, value_key, with_columns
@@ -24,10 +23,12 @@ from wording import (
     UPPER,
     alike,
     digits,
+    effective_date,
     find_all,
     plan_of,
     same_kind,
     tense,
+    today,
     words_of,
 )
 
@@ -169,6 +170,32 @@ def newcomers(rule, result, name, fresh, heads=None):
     return out
 
 
+CURRENCY = '|'.join(sorted(map(re.escape, MONEY), key=len, reverse=True))
+MONEY_AFTER = re.compile(r'\s*(' + CURRENCY + r')(?![A-Za-z])', re.I)
+MONEY_BEFORE = re.compile(r'(?<![A-Za-z])(' + CURRENCY + r')\s*$', re.I)
+
+
+def context_amount(text, match, hit):
+    """'equivalent', 'different', 'currency' or None when unrelated. Exchange rates are never applied."""
+    before, after = text[: match.start()], text[match.end() :]
+    amount = Decimal(match[0].replace(',', ''))
+    if hit['unit'] in MONEY:
+        money = MONEY_AFTER.match(after) or MONEY_BEFORE.search(before)
+        if not money:
+            return None
+        (currency, scale), (base, multiplier) = MONEY[money[1].upper()], MONEY[hit['unit']]
+        if currency != base:
+            return 'currency'
+        same = amount * scale == value_key(hit) * multiplier
+    else:
+        unit = UNIT_WORD.match(after)
+        factor = FACTORS.get(WORDS.get(unit[1], unit[1])) if unit else None
+        if not factor or factor[0] != hit['unit']:
+            return None
+        same = amount * factor[1] == value_key(hit)
+    return 'equivalent' if same else 'different'
+
+
 def context_changes(prev, cur, page, strict):
     """Review changed context, without treating it as a replacement fact."""
     if not cur or cur['state'] != 'match':
@@ -183,22 +210,29 @@ def context_changes(prev, cur, page, strict):
             page(False, name) if name in prior else None, page(True, name), prior.get(name), hit, cur['scope']
         ):
             text = digits(core(note['text']))
-            correction = equivalent = False
+            correction = equivalent = currency = False
+            future = None
             if not note['removed'] and doc_context.assertion(text):
                 for m in re.finditer(NUMBER, text):
-                    unit = UNIT_WORD.match(text[m.end() :])
-                    effective = re.search(r'(?:将于|自|从)\s*(20\d\d)\s*年', text[: m.start()])
-                    if effective and int(effective[1]) > date.today().year:
+                    relation = context_amount(text, m, hit)
+                    if not relation:
                         continue
-                    if not unit or tense(text, *m.span()):
+                    prefix = text[: m.start()]
+                    stamp = effective_date(prefix)
+                    # Keep an announcement that names only the year, without inventing a month or day.
+                    year = re.search(r'(?:将于|自|从)\s*(20\d{2})\s*年', prefix)
+                    if not stamp and year and int(year[1]) > today().year:
+                        future = year[1] + ' 年'
                         continue
-                    factor = FACTORS.get(WORDS.get(unit[1], unit[1]))
-                    if factor and factor[0] == hit['unit']:
-                        amount = Decimal(m[0].replace(',', '')) * factor[1]
-                        if amount != value_key(hit):
-                            correction = True
-                            break
-                        equivalent = True
+                    if stamp and stamp > today():
+                        future = stamp.isoformat()
+                        continue
+                    if tense(text, *m.span()):
+                        continue
+                    if relation != 'equivalent':
+                        correction, currency = True, relation == 'currency'
+                        break
+                    equivalent = True
             expired = not note['removed'] and bool(doc_context.expired(text))
             if (
                 equivalent
@@ -213,12 +247,20 @@ def context_changes(prev, cur, page, strict):
             if not correction and not expired and not note['removed'] and not doc_context.LIMIT.search(text):
                 if any(tense(text, *m.span()) == 'past' for m in re.finditer(NUMBER, text)):
                     continue
-            if not (correction or expired) and note['lifecycle'] in ('persistent', 'observed'):
+            if not (correction or expired or future) and note['lifecycle'] in ('persistent', 'observed'):
                 continue
             note['fingerprint'] = fingerprint([cur['scope'], name, note['kind'], text])
             note['blocking'] = bool(strict or correction or expired)
             note['reason'] = (
-                '附近存在不同数值的更正' if correction else '条款可能已失效' if expired else '适用范围可能变化'
+                '附近更正使用不同币种，需核对'
+                if currency
+                else '附近存在不同数值的更正'
+                if correction
+                else '条款可能已失效'
+                if expired
+                else f'计划于 {future} 生效，请确认'
+                if future
+                else '适用范围可能变化'
             )
             results.append(note)
     return results
@@ -288,20 +330,22 @@ def fresh_approvals(root, base):
     return {x['rule']: x['reason'].strip() for x in now if x not in before}
 
 
-def approvable(cur, prev, guard, ruling, unlinked):
+def approvable(cur, prev, guard, ruling, unlinked, leftover=None):
     """A person may retire a rule, unlink it or accept new wording. Wrong or conflicting numbers stay blocked."""
+    values = lambda x: {value_key(h) for h in x['evidence'] if 'value' in h}
     if cur is None:
-        return True
+        return leftover['state'] != 'conflict'  # a rule cannot be retired to hide a conflict
     if cur['state'] != 'match':
         return False
     if ruling and ruling['blocking'] and not unlinked:
         return False
     if guard and guard['state'] == 'conflict':
         return False
-    if not guard or guard['state'] == 'match':
-        return unlinked
-    values = lambda x: {value_key(h) for h in x['evidence'] if 'value' in h}
-    return values(cur) == values(prev) or bool(ruling and not unlinked)
+    if not prev:
+        return False  # a new rule has nothing to confirm
+    # Without an approved value to compare with, the numbers must be the ones from before.
+    checked = values(cur) == values(prev) or bool(ruling and (ruling['rebound'] or not unlinked))
+    return checked and bool(unlinked or guard and guard['state'] != 'match')
 
 
 def compare(root, base=None):
@@ -377,7 +421,7 @@ def compare(root, base=None):
         active = {n['fingerprint'] for n in context if n['blocking']}
         closed = []
         for note in prior_findings:
-            if note['fingerprint'] in active:
+            if not note['blocking'] or note['fingerprint'] in active:
                 continue
             verified = (
                 cur
@@ -387,8 +431,10 @@ def compare(root, base=None):
             )
             closed.append(dict(note, lifecycle='cleared' if verified else 'unverified', blocking=False))
         ruling = policy.judge(links.get(k), table, old_links.get(k), old_table, cur)
-        unlinked = bool(ruling and not links.get(k))
-        approved = approvals.get(k) if approvable(cur, prev, guard, ruling, unlinked) else None
+        # Leaving an approved value, or moving to another one, is a decision and not a correction.
+        unlinked = bool(ruling and ruling['confirmable'])
+        leftover = check(root, was) if cur is None else None
+        approved = approvals.get(k) if approvable(cur, prev, guard, ruling, unlinked, leftover) else None
         if approved and unlinked:
             ruling['blocking'] = False
         if any(h['blocking'] for h in context) and (approved or not guard or guard['state'] == 'match'):
@@ -420,6 +466,7 @@ def compare(root, base=None):
     return out
 
 
+LONG_LINE = 20000  # characters; a sentence is never this long, but a data dump or an attack is
 SKIP_DIRS = {'node_modules', 'vendor', 'dist', 'build', 'tests', 'test', 'reports', 'fixtures'}
 
 
@@ -461,6 +508,7 @@ def hints(root, base, rows, rules, skipped=None):
     for x in config['ignore']:
         silenced.setdefault(x['file'], set()).add(core(x['text']))
     active = [r for r in rows if r['current'] and r['id'] in rules]
+    words = mentions.Vocabulary(rules, config['plans'])
     out = []
     for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
@@ -483,14 +531,21 @@ def hints(root, base, rows, rules, skipped=None):
                 skipped.append((name, why))
             continue
         lines = list(visible(new))
+        if long := [n for n, t in lines if len(t) > LONG_LINE]:
+            lines = [(n, t) for n, t in lines if len(t) <= LONG_LINE]
+            new = '\n'.join(t if len(t) <= LONG_LINE else '' for t in new.splitlines())
+            if skipped is not None:
+                skipped.append((name, f'第 {long[0]} 行过长'))
         quiet = {n for n, t in lines if core(t) in silenced.get(name, ())}
         everything = added('', new)
         fresh = added(old, new) if new != old else []
         first_seen = {n for n, _ in fresh}
         heads = headings(lines)
-        page_claims = mentions.claims(lines)
+        page_claims = words.claims(lines)
         before = (
-            {(c['topic'], c['plan'], c['value'], c['excerpt']) for c in mentions.claims(visible(old))} if old else set()
+            {(c['topic'], c['plan'], c['value'], c['excerpt']) for c in words.claims(list(visible(old)))}
+            if old
+            else set()
         )
         for row in active:
             rule = rules[row['id']]
@@ -506,9 +561,9 @@ def hints(root, base, rows, rules, skipped=None):
                 h['lifecycle'] = 'observed' if not base else 'introduced' if h['line'] in first_seen else 'persistent'
             want = expected_value(row, rule, table)
             # The sentence lists several amounts, and the one for this rule is right.
-            right = mentions.agreeing(rule, want[0], page_claims) if want else set()
+            right = words.agreeing(rule, want[0], page_claims) if want else set()
             found = {n: h for n, h in found.items() if n in gone or (n, h['excerpt']) not in right}
-            for c in mentions.differing(rule, want[0], page_claims) if want else ():
+            for c in words.differing(rule, want[0], page_claims) if want else ():
                 if c['line'] in found or c['line'] in told:
                     continue
                 known_before = (c['topic'], c['plan'], c['value'], c['excerpt']) in before
@@ -531,6 +586,26 @@ def guarded_changes(root, base):
         names |= {p.relative_to(side).as_posix() for p in (side / 'tools/speclens').glob('*.py')}
     data = lambda p: p.read_bytes() if p.is_file() else None
     return sorted(n for n in names if data(root / n) != data(base / n))
+
+
+def loosened(root, base):
+    """Settings in this change that make the check see or stop less than before."""
+    now, before = settings(root), settings(base)
+    out = [
+        f'ignore 新增：{x["file"]}：{x["text"]}（{x["reason"]}）' for x in now['ignore'] if x not in before['ignore']
+    ]
+    out += [f'scan 移除：{x}' for x in before['scan'] if x not in now['scan']]
+    rules, old_rules = contracts(root), contracts(base)
+    words, old_words = mentions.Vocabulary(rules, now['plans']), mentions.Vocabulary(old_rules, before['plans'])
+    for k, rule in rules.items():
+        old = old_rules.get(k) or old_rules.get(rule.get('replaces'))
+        if old and old_words.subject(old) and words.subject(rule) != old_words.subject(old):
+            out.append(f'规则 {k} 的标题或 terms 有改动，全文扫描的对象随之改变：{old["scope"]} → {rule["scope"]}')
+    out += [f'plans 移除：{x}' for x in before['plans'] if x not in now['plans']]
+    rank = dict(strict=2, standard=1, trial=0)
+    if rank[now['mode']] < rank[before['mode']]:
+        out.append(f'mode 由 {before["mode"]} 改为 {now["mode"]}')
+    return out
 
 
 def stale_ignores(root):

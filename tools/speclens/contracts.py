@@ -8,8 +8,8 @@ from audit import FACTORS, WORDS
 from documents import UNIT_WORD, read, relative_path, unique
 
 TYPES = dict(
-    top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore'},
-    rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy'},
+    top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore', 'plans'},
+    rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy', 'terms'},
     source={'file', 'line', 'unit', 'values', 'column', 'note'},
 )
 
@@ -29,11 +29,25 @@ def entries(data, key, fields):
     return items
 
 
+def word_list(value, where):
+    if not isinstance(value, list) or not value or any(not isinstance(w, str) or len(w.strip()) < 2 for w in value):
+        raise ValueError(f'{where} must be a list of words with two or more characters')
+    return value
+
+
+def plan_names(value):
+    if not isinstance(value, dict):
+        raise ValueError('plans must map each plan to a list of its names')
+    return {k: word_list(v, f'plans.{k}') for k, v in value.items()}
+
+
 def settings(root):
     """Project settings that are not rules: extra folders to scan, confirmed exceptions, ignored lines."""
     data = json.loads(read(root, 'speclens.json'), object_pairs_hook=unique)
     return dict(
         scan=data.get('scan', []),
+        mode=data.get('mode', 'standard'),
+        plans=plan_names(data.get('plans', {})),
         approvals=entries(data, 'approvals', {'rule', 'reason'}),
         ignore=entries(data, 'ignore', {'file', 'text', 'reason'}),
     )
@@ -124,6 +138,8 @@ def validate(rule):
         kinds[s['file']] = base
     if len(set(kinds.values())) > 1:
         raise ValueError('Units cannot be compared: ' + ', '.join(f'{f}={u}' for f, u in kinds.items()))
+    if 'terms' in rule:
+        word_list(rule['terms'], 'terms')
     for group in rule.get('watch', []):
         if not isinstance(group, list) or not group or any(not isinstance(w, str) or not w.strip() for w in group):
             raise ValueError('watch must be a list of keyword lists')

@@ -5,6 +5,7 @@ the wide net behind them: it reduces prose, tables, HTML cells and MDX attribute
 (topic, plan, amount) and reports amounts that differ. Its findings are hints only."""
 
 import re
+from bisect import bisect_right
 from decimal import Decimal
 from functools import lru_cache
 
@@ -47,13 +48,16 @@ RATE = re.compile(r'\s*(?:/\s*s(?:ec)?\b|/\s*秒|ps\b|每秒)', re.I)
 MONTH = 30 * FACTORS['day'][1]
 # These amounts are real, but they measure something else.
 OTHER = re.compile(
-    r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
+    r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|分片|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
     r'已用|已使用|用了|使用了|剩余|还剩|用量|平均|日均|通常|大约需要|耗时|过程|吞吐|告警|提醒|阈值|步长|'
-    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|'
+    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|试用|体验期|迁移|约需|去年|上一?年度|'
     r'超出部分|超额|每\s*[GTM]B|/\s*[GTM]B|例如|示例|假设|如果|折扣|优惠|立减|省|退款|不再|并非|不是|'
     r'\b(?:default|initial|per file|file size|upload|import|memory|ram|cache|used|usage|remaining|overage|'
     r'additional|extra|per [GTM]B|example|suppose|if|discount|refund|save|no longer|not)\b',
     re.I,
+)
+METERED = re.compile(
+    r'(?:/|\bper\s+)\s*(?!mo|user|seat|月|用户|人)[A-Za-z\u3400-\u9fff]|每\s*(?!个?月|人|用户|席)', re.I
 )
 YEARLY = re.compile(r'年付|按年|' + PERIODS['年'], re.I)
 CURRENCY = {'¥': 'CNY', '￥': 'CNY', '元': 'CNY', '人民币': 'CNY', 'CNY': 'CNY', 'RMB': 'CNY'}
@@ -79,6 +83,22 @@ def money(text, a, b):
     return (CURRENCY[before[1]], 1, '') if before else None
 
 
+# Sloppy spellings that a reader still understands: 64T, 64 tb, 64 太字节.
+LOOSE = re.compile(r'\s*(?:([TG])(?![A-Za-z/])|((?i:[KMGTP]i?b))(?![A-Za-z/])|([太吉兆])字节)')
+CHINESE_BYTES = dict(太='TB', 吉='GB', 兆='MB')
+UNLIMITED = re.compile(r'不限(?:制|量|容量|流量|空间)?|无限(?:制|量|容量|流量|空间)?|\bunlimited\b', re.I)
+
+
+def loose_unit(text):
+    m = LOOSE.match(text)
+    if not m:
+        return None
+    if m[3]:
+        return CHINESE_BYTES[m[3]], m[0].strip()
+    letters = (m[1] or m[2]).upper()
+    return letters[0] + ('i' if 'I' in letters else '') + 'B', m[0].strip()
+
+
 @lru_cache(maxsize=200000)
 def amounts(text):
     """(dimension, value, text as written, start, end) for every number that has a unit."""
@@ -93,28 +113,10 @@ def amounts(text):
         elif unit:
             base, scale = FACTORS[WORDS.get(unit[1], unit[1])]
             out.append((base, value * scale, base, f'{m[0]} {unit[1]}', *m.span()))
+        elif found := loose_unit(text[m.end() :]):
+            base, scale = FACTORS[found[0]]
+            out.append((base, value * scale, base, f'{m[0]} {found[1]}', *m.span()))
     return tuple(out)
-
-
-@lru_cache(maxsize=200000)
-def named(text, kind):
-    table = PLANS if kind == 'plan' else {k: v[1] for k, v in TOPICS.items()}
-    return tuple(k for k, rx in table.items() if re.search(rx, text, re.I))
-
-
-def subject(rule):
-    """Topic, plan and dimension of a rule, or None when its title does not name them clearly."""
-    scope = simplify(rule['scope'])
-    topics, plans = named(scope, 'topic'), named(scope, 'plan')
-    units = {s['unit'] for s in rule['sources'] if s.get('values') is None}
-    if len(topics) != 1 or len(plans) != 1 or not units:
-        return None
-    unit = sorted(units)[0]
-    kind = CURRENCY.get(unit) or FACTORS.get(WORDS.get(unit, unit), (None,))[0]
-    want = TOPICS[topics[0]][0]
-    if kind is None or (want == 'money') != (unit in CURRENCY) or want != 'money' and kind != want:
-        return None
-    return topics[0], plans[0], kind
 
 
 def words_before(name):
@@ -140,14 +142,17 @@ def grids(lines):
     for n, t in lines:
         starts.append((len(text), n))
         text += t + '\n'
-    line_at = lambda i: next(n for s, n in reversed(starts) if s <= i)
-    for table in re.finditer(r'<table\b.*?</table\s*>', text, re.I | re.S):
+    line_at = lambda i: starts[bisect_right(starts, (i, float('inf'))) - 1][1]
+    lower, at = text.lower(), 0
+    while (first := lower.find('<table', at)) >= 0 and (last := lower.find('</table', first)) >= 0:
+        first = lower.rfind('<table', first, last)  # an unclosed table before this one holds nothing
+        table, at = text[first : last + 7], last + 7
         rows = []
-        for row in re.finditer(r'<tr\b.*?(?=<tr\b|</table)', table[0], re.I | re.S):
+        for row in re.finditer(r'<tr\b.*?(?=<tr\b|</table)', table, re.I | re.S):
             found = list(CELL.finditer(row[0]))
             cells = [core(re.sub(r'<[^>]+>', ' ', c[2])) for c in found]
             if cells:
-                rows.append((line_at(table.start() + row.start() + found[-1].start()), cells))
+                rows.append((line_at(first + row.start() + found[-1].start()), cells))
         if len(rows) > 1:
             yield rows
 
@@ -169,138 +174,235 @@ def joined_tags(lines):
     return out + ([tuple(tag)] if tag else [])
 
 
-def statements(lines):
-    """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
-    for block in grids(lines):
-        head = block[0][1]
-        for n, row in block[1:]:
-            for i, c in enumerate(row[1:], 1):
-                if re.search(r'\d', c) and i < len(head):
-                    yield n, f'{head[i]} · {row[0]}', c, ''
-    owner = {}  # plan named by the heading above, and by the line that introduces a list
-    for n, t in joined_tags(lines):
-        plan = named(simplify(t), 'plan')
-        if heading := re.match(r'(#{1,6})\s', t):
-            level = len(heading[1])
-            owner = {k: v for k, v in owner.items() if isinstance(k, int) and k < level}
-            if len(plan) == 1:
-                owner[level] = plan[0]
-            continue
-        item = re.match(r'(?:[-*+]|\d+[.)])\s', t)
-        if t and not item:
-            owner.pop('list', None)
-            if t.endswith(('：', ':')) and len(plan) == 1:
-                owner['list'] = plan[0]
-        if t.startswith('|') or not re.search(r'\d|[一二两三四五六七八九十]', t):
-            continue
-        above = owner.get('list') or next(
-            (owner[k] for k in sorted((k for k in owner if k != 'list'), reverse=True)), ''
-        )
-        for tag in re.finditer(r'<[A-Z][\w.]*\s([^<>]*)', t):
-            pairs = [(words_before(k), next((x for x in v if x), '')) for k, *v in ATTRIBUTE.findall(tag[1])]
-            label = ' '.join(v for k, v in pairs if k in ('name', 'plan', 'title', 'tier'))
-            for k, v in pairs:
-                if re.search(r'\d', v) and k not in ('name', 'plan', 'title', 'tier'):
-                    yield n, f'{label} · {k}', v, ''
-        plain = re.sub(r'\]\([^)]*\)', ']', re.sub(r'<[^>]*>', ' ', t))
-        for piece in pieces(plain):
-            yield n, '', piece, above if not plan else ''
+def unrelated(text):
+    """Every amount in this sentence plainly measures something else: a speed, a step, an alert threshold."""
+    text = simplify(text)
+    found = amounts(text)
+    rate = lambda b: RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[b:]))
+    aside = lambda a, b: OTHER.search(clause(text, a, b)) or LOWER.search(clause(text, a, b))
+    return bool(found) and all(aside(a, b) or rate(b) for *_, a, b in found)
 
 
-def nearest(text, at, kind):
-    """The last plan or topic named before the amount in this sentence, else the first one after it."""
-    table = PLANS if kind == 'plan' else {k: v[1] for k, v in TOPICS.items()}
-    spots = [(m.start(), k) for k, rx in table.items() for m in re.finditer(rx, text, re.I)]
-    before = [x for x in spots if x[0] < at]
-    return max(before)[1] if before else min(spots)[1] if spots else None
+def with_unit(cell, *labels):
+    """A bare number under a heading such as "最大磁盘（TB）" takes its unit from there."""
+    if re.fullmatch(NUMBER, cell):
+        for label in labels:
+            for m in re.finditer(r'[（(]([^（()）]{1,12})[)）]', label):
+                if amounts(f'{cell} {m[1].strip()}'):
+                    return f'{cell} {m[1].strip()}'
+    return cell
 
 
 def clause(text, a, b):
     return re.split(r'[，,；;。：:]', text[:a])[-1] + ' ' + re.split(r'[，,；;。\])）]', text[b:])[0]
 
 
-def claims(lines):
-    """Every amount on the page that has both a topic and a plan."""
-    out = []
-    for n, context, holder, above in statements(lines):
-        context, text = simplify(context), simplify(holder)
-        if '~~' in text:
-            continue
-        for kind, value, code, raw, a, b in amounts(text):
-            here = clause(text, a, b)
-            near = f'{context} {here}'
-            if OTHER.search(near) or tense(text, a, b) == 'past' or LOWER.search(here):
+def any_of(words):
+    """Pattern for literal names. Latin names match whole words, also in the plural."""
+    return '|'.join(
+        rf'(?<![A-Za-z]){re.escape(w)}s?(?![A-Za-z])' if w.isascii() else re.escape(w)
+        for w in sorted({simplify(w) for w in words}, key=len, reverse=True)
+    )
+
+
+class Vocabulary:
+    """The plans and measures that this project's rules talk about.
+
+    Storage, traffic, backups and prices are known. A rule adds its own measure with `terms`,
+    and speclens.json adds plan names with `plans`."""
+
+    def __init__(self, rules=None, plans=None):
+        self.plans, self.topics = dict(PLANS), {k: v[1] for k, v in TOPICS.items()}
+        self.own = {}  # topic: dimension, for measures that rules bring along
+        for name, words in (plans or {}).items():
+            self.plans[f'plan:{name}'] = any_of(words)
+        for rule in (rules or {}).values():
+            if rule.get('terms'):
+                topic = 'terms:' + '|'.join(sorted(rule['terms']))
+                self.topics[topic] = any_of(rule['terms'])
+                self.own[topic] = self.dimension(rule) or 'count'
+        self.cache = {}
+
+    def named(self, text, kind):
+        """Names in the text. A longer name wins over a shorter one inside it."""
+        if (text, kind) not in self.cache:
+            table = self.plans if kind == 'plan' else self.topics
+            spans = [(m.start(), m.end(), k) for k, rx in table.items() for m in re.finditer(rx, text, re.I)]
+            self.cache[text, kind] = [
+                s for s in spans if not any(o[0] <= s[0] and s[1] <= o[1] and o[1] - o[0] > s[1] - s[0] for o in spans)
+            ]
+        return self.cache[text, kind]
+
+    def one(self, text, kind):
+        """The only plan or topic named in the text, or None."""
+        found = {k for *_, k in self.named(text, kind)}
+        return found.pop() if len(found) == 1 else None
+
+    def nearest(self, text, at, kind):
+        """The last name before the amount in this sentence, else the first one after it."""
+        spots = self.named(text, kind)
+        before = [s for s in spots if s[0] < at]
+        return max(before)[2] if before else min(spots)[2] if spots else None
+
+    def dimension(self, rule):
+        units = sorted({s['unit'] for s in rule['sources'] if s.get('values') is None})
+        if not units:
+            return None
+        return CURRENCY.get(units[0]) or FACTORS.get(WORDS.get(units[0], units[0]), (None,))[0]
+
+    def subject(self, rule):
+        """Topic, plan and dimension of a rule, or None when its title does not name them clearly."""
+        scope = simplify(rule['scope'])
+        plan, kind = self.one(scope, 'plan'), self.dimension(rule)
+        if not plan or not any(s.get('values') is None for s in rule['sources']):
+            return None
+        if rule.get('terms'):
+            return 'terms:' + '|'.join(sorted(rule['terms'])), plan, kind or 'count'
+        topic = self.one(scope, 'topic')
+        if topic not in TOPICS or kind is None:
+            return None
+        want = TOPICS[topic][0]
+        if want == 'money' and METERED.search(' '.join(str(s['line']) for s in rule['sources'])):
+            return None  # a price per GB or per hour is not the price of the plan
+        if kind != want and not (want == 'money' and kind in CURRENCY.values()):
+            return None
+        return topic, plan, kind
+
+    def counts(self, text, context):
+        """Plain counts such as "10 个席位" or "10 seats", for measures that rules bring along."""
+        for topic, kind in self.own.items():
+            if kind != 'count':
                 continue
-            if context:
-                topics, plans = named(context, 'topic'), named(context, 'plan')
-                topic = topics[0] if len(topics) == 1 else None
-                plan = plans[0] if len(plans) == 1 else None
-            else:
-                after = re.match(r'\s*[A-Za-z]*\s*(?:的|of\b)?\s*(?:[A-Za-z]+\s+)?', text[b:], re.I)
-                named_after = [
-                    k
-                    for k, (_, rx) in TOPICS.items()
-                    if after and re.match(rf'(?:{rx})', text[b + after.end() :], re.I)
-                ]
-                topic = named_after[0] if named_after else nearest(text, a, 'topic')
-                plan = nearest(text, a, 'plan') or above or None
-            if kind == 'month' and topic == 'backup':
-                kind, code, value = 'ms', 'ms', value * MONTH
-            if RATE.match(text[b:] if kind == 'money' else re.sub(r'^\s*[A-Za-z]+', '', text[b:])):
-                continue
-            if kind == 'money':
-                if YEARLY.search(f'{context} {text}'):
-                    continue
-                monthly = re.search(PERIODS['月'], text, re.I)
-                if topic not in (None, 'price') and not monthly:
-                    continue
-                topic = 'price' if topic == 'price' or monthly else None
-            elif topic is None or TOPICS[topic][0] != kind:
-                continue
-            elif kind == 'ms' and re.search(r'每\s*$|\bevery\s*$', text[:a], re.I):
-                continue  # "every 7 days" is a schedule, not a retention period
-            if topic and plan and (context or re.search(ALLOWANCE[topic], text, re.I)):
-                when = tense(text, a, b)
-                out.append(
-                    dict(
-                        line=n,
-                        topic=topic,
-                        plan=plan,
-                        kind=code,
-                        value=value,
-                        raw=raw,
-                        when=when,
-                        excerpt=holder if not context else f'{context}：{holder}',
-                    )
+            name = self.topics[topic]
+            for m in AMOUNT.finditer(text):
+                after = re.match(
+                    rf'\s*(?:[个位名人次条项份台只张]\s*)?(?:[A-Za-z]+\s+)?(?:{name})', text[m.end() :], re.I
                 )
-    return out
+                before = re.search(rf'(?:{name})[^，,；;。\d]{{0,12}}$', text[: m.start()], re.I) and re.match(
+                    r'\s*(?:[个位名人次条项份台只张]|[。，,；;）)]|$)', text[m.end() :]
+                )
+                alone = re.search(name, context, re.I) and re.fullmatch(
+                    r'\s*[个位名人次条项份台只张]?\s*', text[m.end() :]
+                )
+                if after or before or alone:
+                    yield topic, 'count', Decimal(m[0].replace(',', '')), 'count', m[0], *m.span()
 
+    def statements(self, lines):
+        """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
+        for block in grids(lines):
+            head = block[0][1]
+            for n, row in block[1:]:
+                for i, c in enumerate(row[1:], 1):
+                    if i < len(head) and (re.search(r'\d', c) or UNLIMITED.search(c)):
+                        yield n, f'{head[i]} · {row[0]}', with_unit(c, head[i], row[0]), ''
+        owner = {}  # plan named by the heading above, and by the line that introduces a list
+        for n, t in joined_tags(lines):
+            plan = {k for *_, k in self.named(simplify(t), 'plan')}
+            if heading := re.match(r'(#{1,6})\s', t):
+                level = len(heading[1])
+                owner = {k: v for k, v in owner.items() if isinstance(k, int) and k < level}
+                if len(plan) == 1:
+                    owner[level] = min(plan)
+                continue
+            item = re.match(r'(?:[-*+]|\d+[.)])\s', t)
+            if t and not item:
+                owner.pop('list', None)
+                if t.endswith(('：', ':')) and len(plan) == 1:
+                    owner['list'] = min(plan)
+            if t.startswith('|') or not re.search(r'\d|[一二两三四五六七八九十]|不限|无限|unlimited', t, re.I):
+                continue
+            above = owner.get('list') or next(
+                (owner[k] for k in sorted((k for k in owner if k != 'list'), reverse=True)), ''
+            )
+            for tag in re.finditer(r'<[A-Z][\w.]*\s([^<>]*)', t):
+                pairs = [(words_before(k), next((x for x in v if x), '')) for k, *v in ATTRIBUTE.findall(tag[1])]
+                label = ' '.join(v for k, v in pairs if k in ('name', 'plan', 'title', 'tier'))
+                for k, v in pairs:
+                    if re.search(r'\d', v) and k not in ('name', 'plan', 'title', 'tier'):
+                        yield n, f'{label} · {k}', v, ''
+            plain = re.sub(r'\]\([^)]*\)', ']', re.sub(r'<[^>]*>', ' ', t))
+            for piece in pieces(plain):
+                yield n, '', piece, above if not plan else ''
 
-def differing(rule, value, page_claims):
-    """Claims about the same topic and plan that give another amount than `value`."""
-    want = subject(rule)
-    if not want:
-        return []
-    return [c for c in page_claims if (c['topic'], c['plan'], c['kind']) == want and c['value'] != value]
+    def claims(self, lines):
+        """Every amount on the page that has both a topic and a plan."""
+        out = []
+        for n, context, holder, above in self.statements(lines):
+            context, text = simplify(context), simplify(holder)
+            if '~~' in text:
+                continue
+            found = [(None, *x) for x in amounts(text)] + list(self.counts(text, context))
+            for m in UNLIMITED.finditer(text):
+                topic = self.one(context, 'topic') or self.nearest(text, m.start(), 'topic')
+                kind = 'count' if topic in self.own else TOPICS[topic][0] if topic in TOPICS else None
+                if kind and kind != 'money':
+                    found.append((topic, kind, Decimal('Infinity'), self.own.get(topic, kind), m[0], *m.span()))
+            for topic, kind, value, code, raw, a, b in found:
+                here = clause(text, a, b)
+                if OTHER.search(f'{context} {here}') or tense(text, a, b) == 'past' or LOWER.search(here):
+                    continue
+                counted = topic is not None
+                if context:
+                    topic, plan = topic or self.one(context, 'topic'), self.one(context, 'plan')
+                else:
+                    after = re.match(r'\s*[A-Za-z]*\s*(?:的|of\b)?\s*(?:[A-Za-z]+\s+)?', text[b:], re.I)
+                    named_after = [
+                        k for k, rx in self.topics.items() if re.match(rf'(?:{rx})', text[b + after.end() :], re.I)
+                    ]
+                    topic = topic or (named_after[0] if named_after else self.nearest(text, a, 'topic'))
+                    plan = self.nearest(text, a, 'plan') or above or None
+                if kind == 'month' and topic == 'backup':
+                    kind, code, value = 'ms', 'ms', value * MONTH
+                if RATE.match(text[b:] if kind == 'money' else re.sub(r'^\s*[A-Za-z]+', '', text[b:])):
+                    continue
+                if counted:
+                    pass
+                elif topic in self.own:
+                    if self.own[topic] != code:
+                        continue
+                elif kind == 'money':
+                    if YEARLY.search(f'{context} {text}'):
+                        continue
+                    monthly = re.search(PERIODS['月'], text, re.I)
+                    if topic not in (None, 'price') and not monthly:
+                        continue
+                    topic = 'price' if topic == 'price' or monthly else None
+                elif topic is None or TOPICS[topic][0] != kind:
+                    continue
+                elif kind == 'ms' and re.search(r'每\s*$|\bevery\s*$', text[:a], re.I):
+                    continue  # "every 7 days" is a schedule, not a retention period
+                if topic and plan and (context or re.search(ALLOWANCE.get(topic, ''), text, re.I)):
+                    when = tense(text, a, b)
+                    out.append(
+                        dict(
+                            line=n,
+                            topic=topic,
+                            plan=plan,
+                            kind=code,
+                            value=value,
+                            raw=raw,
+                            when=when,
+                            excerpt=holder if not context else f'{context}：{holder}',
+                        )
+                    )
+        return out
 
+    def differing(self, rule, value, page_claims):
+        """Claims about the same topic and plan that give another amount than `value`."""
+        want = self.subject(rule)
+        if not want:
+            return []
+        return [c for c in page_claims if (c['topic'], c['plan'], c['kind']) == want and c['value'] != value]
 
-def unrelated(text):
-    """Every amount in this sentence plainly measures something else: a speed, a step, an alert threshold."""
-    text = simplify(text)
-    found = amounts(text)
-    rate = lambda b: RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[b:]))
-    return bool(found) and all(OTHER.search(clause(text, a, b)) or rate(b) for *_, a, b in found)
-
-
-def agreeing(rule, value, page_claims):
-    """Sentences that state the expected amount for this rule and give every other amount a topic of its own."""
-    want = subject(rule)
-    whole = {}
-    for c in page_claims:
-        whole.setdefault((c['line'], c['excerpt']), []).append(c)
-    return {
-        key
-        for key, found in whole.items()
-        if len(amounts(simplify(key[1]))) == len(found)
-        and {c['value'] for c in found if (c['topic'], c['plan'], c['kind']) == want} == {value}
-    }
+    def agreeing(self, rule, value, page_claims):
+        """Sentences that state the expected amount for this rule and give every other amount a topic of its own."""
+        want = self.subject(rule)
+        whole = {}
+        for c in page_claims:
+            whole.setdefault((c['line'], c['excerpt']), []).append(c)
+        return {
+            key
+            for key, found in whole.items()
+            if len(amounts(simplify(key[1]))) <= len(found)
+            and {c['value'] for c in found if (c['topic'], c['plan'], c['kind']) == want} == {value}
+        }

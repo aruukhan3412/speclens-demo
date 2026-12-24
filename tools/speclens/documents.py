@@ -1,5 +1,6 @@
 """Read Markdown pages and split them into the lines a reader can see."""
 
+import html
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -63,8 +64,22 @@ WIDE = {
 }
 
 
+STRUCK = re.compile(r'<(del|s|strike)>[^<]{0,2000}(?:<(?!/?\1>)[^<]{0,2000}){0,20}</\1>', re.I)
+INVISIBLE = dict.fromkeys(map(ord, '\u00ad\u200b\u200c\u200d\u2060\ufeff\u200e\u200f\u202a\u202b\u202c\u202d\u202e'))
+ENTITY = re.compile(r'&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,30});')
+
+
+def entity(m):
+    """&nbsp; and &#54; as the reader sees them. Characters with a meaning in Markdown stay encoded."""
+    out = html.unescape(m[0])
+    return m[0] if set(out) & set('<>|`*~#[]{}\\&\n\r') else out
+
+
 @lru_cache(maxsize=200000)
 def clean(s):
+    if '&' in s:
+        s = ENTITY.sub(entity, s)
+    s = s.translate(INVISIBLE)
     return ' '.join(s.translate(WIDE).split())
 
 
@@ -115,6 +130,8 @@ def visible(text):
             kept += t[: start.start()]
             closing = '-->' if start[0] == '<!--' else '*/}' if start[0] == '{/*' else '</pre>'
             t = t[start.end() :]
+        if '</' in kept:
+            kept = STRUCK.sub(' ', kept)
         kept = clean(re.sub(r'~~.+?~~', ' ', kept))
         m = re.match(r'^`{3,}|^~{3,}', kept)
         if m:

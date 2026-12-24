@@ -28,6 +28,10 @@ runs:
         out="$(mktemp -d "$RUNNER_TEMP/speclens-XXXXXX")/report"
         echo "report=$out" >> "$GITHUB_OUTPUT"
         args=(--root "$SPECLENS_ROOT" --out "$out" --summary "$GITHUB_STEP_SUMMARY")
+        if [[ -n "$SPECLENS_BASE" && ! -d "$SPECLENS_BASE" ]]; then
+          echo "::error::SpecLens: the base folder does not exist: $SPECLENS_BASE"
+          exit 2
+        fi
         # A first installation has no rules on the base branch yet.
         if [[ -n "$SPECLENS_BASE" && -f "$SPECLENS_BASE/speclens.json" ]]; then args+=(--base "$SPECLENS_BASE"); fi
         python3 -B "$GITHUB_ACTION_PATH/tools/speclens/docs_ci.py" "${args[@]}"
