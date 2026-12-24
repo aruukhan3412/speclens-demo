@@ -8,6 +8,7 @@ from pathlib import Path
 
 import doc_context
 import mentions
+import nearby
 import policy
 from contracts import contracts, policies, settings, templates, unit_of
 from documents import CODE, DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
@@ -514,7 +515,7 @@ def expected_value(row, rule, table):
     return Decimal(good[0]['value']), good[0]['raw']
 
 
-def hints(root, base, rows, rules, skipped=None):
+def hints(root, base, rows, rules, skipped=None, unclear=None):
     """Look through every page for statements that give another number. Hints never block.
 
     Old statements are reported again on every run, until they are corrected or listed under `ignore`."""
@@ -526,6 +527,7 @@ def hints(root, base, rows, rules, skipped=None):
         silenced.setdefault(x['file'], set()).add(core(x['text']))
     active = [r for r in rows if r['current'] and r['id'] in rules]
     words = mentions.Vocabulary(rules, config['plans'])
+    registered = [h for r in active for h in r['current']['evidence']]
     out = []
     for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
@@ -564,11 +566,16 @@ def hints(root, base, rows, rules, skipped=None):
             if old
             else set()
         )
+        written = {(n, core(t)) for n, t in nearby.sentences(lines)}
+        said = {core(t) for _, t in nearby.sentences(list(visible(old)))} if old else set()
+        written = {(n, x) for n, x in written if x not in said}
+        explained = set()
         for row in active:
             rule = rules[row['id']]
             # Table rows already read by the rule, and sentences reported by the context check, are not news.
             told = {h['line'] for h in row['current']['evidence'] if h['file'] == name and 'line' in h}
-            told |= {h['line'] for h in row.get('context', ()) if h['file'] == name}
+            noted = {h['line'] for h in row.get('context', ()) if h['file'] == name}
+            told |= noted
             # Next to a registered sentence that disappeared, every candidate matters.
             missing = any('gone' in h and h['file'] == name for h in row['current']['evidence'])
             gone = {n for n, _ in everything} if missing else set()
@@ -592,7 +599,16 @@ def hints(root, base, rows, rules, skipped=None):
                     expected=want[1],
                     lifecycle='observed' if not base else 'persistent' if known_before else 'introduced',
                 )
+            for h in nearby.find(rule, row, name, lines, written if base else None, words, registered):
+                if h['line'] in found or h['line'] in noted:
+                    continue
+                state = 'observed' if not base else 'introduced' if h.pop('new') else 'persistent'
+                expected = want[1] if want else next(x['raw'] for x in row['current']['evidence'] if 'raw' in x)
+                found[h['line']] = dict(h, file=name, expected=expected, lifecycle=state)
             out += [dict(found[n], rule=row['current']['scope'], id=row['id']) for n in sorted(found) if n not in quiet]
+            explained |= told | set(found)
+        if base and unclear is not None:
+            unclear += [dict(x, file=name) for x in nearby.unread(lines, written, explained | quiet, words)]
     return out
 
 
@@ -618,6 +634,8 @@ def loosened(root, base):
         old = old_rules.get(k) or old_rules.get(rule.get('replaces'))
         if old and old_words.subject(old) and words.subject(rule) != old_words.subject(old):
             out.append(f'规则 {k} 的标题或 terms 有改动，全文扫描的对象随之改变：{old["scope"]} → {rule["scope"]}')
+    if now['variables'] != before['variables']:
+        out.append('variables 有改动，文档中引用的数值来源随之改变')
     out += [f'plans 移除：{x}' for x in before['plans'] if x not in now['plans']]
     rank = dict(strict=2, standard=1, trial=0)
     if rank[now['mode']] < rank[before['mode']]:

@@ -54,15 +54,16 @@ MONTH = 30 * FACTORS['day'][1]
 OTHER = re.compile(
     r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|分片|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
     r'已用|已使用|用了|使用了|剩余|还剩|用量|平均|日均|通常|大约需要|耗时|过程|吞吐|告警|提醒|阈值|步长|'
-    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|试用|体验期|迁移|约需|去年|上一?年度|已有|上线|每[个台](?!月)|'
+    r'每[条张笔台人]|/\s*[条张笔台]|赠送|充值|试用|体验期|迁移|临时|压缩|约需|去年|上一?年度|已有|上线|每[个台](?!月)|'
     r'超出部分|超额|每\s*[GTM]B|/\s*[GTM]B|例如|示例|假设|如果|折扣|优惠|立减|省|退款|不再|并非|不是|'
-    r'\b(?:default|initial|each(?! month)|per file|file size|upload|import|memory|ram|cache|used|usage|remaining|overage|'
+    r'\b(?:default|initial|ephemeral|temporary|compressed|each(?! month)|per file|file size|upload|import|memory|ram|cache|used|usage|remaining|overage|'
     r'additional|extra|per [GTM]B|example|suppose|if|discount|refund|save|no longer|not)\b',
     re.I,
 )
 METERED = re.compile(
     r'(?:/|\bper\s+)\s*(?!mo|user|seat|月|用户|人)[A-Za-z\u3400-\u9fff]|每\s*(?!个?月|人|用户|席)', re.I
 )
+EXAMPLE = re.compile(r'虚构|示例|举例|假想|\b(?:fictional|hypothetical|example of|for example|sample)\b', re.I)
 YEARLY = re.compile(r'年付|按年|' + PERIODS['年'], re.I)
 AMOUNT = re.compile(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![0-9])')
 CELL = re.compile(r'<(t[hd])\b[^>]*>(.*?)</\1\s*>', re.I | re.S)
@@ -178,6 +179,11 @@ def joined_tags(lines):
     return out + ([tuple(tag)] if tag else [])
 
 
+def is_rate(text, end):
+    """500 MB/s is a speed. `end` is where the number ends, before its unit."""
+    return bool(RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[end:])))
+
+
 def unrelated(text):
     """Every amount in this sentence plainly measures something else: a speed, a step, an alert threshold."""
     text = simplify(text)
@@ -226,6 +232,7 @@ class Vocabulary:
                 self.topics[topic] = any_of(rule['terms'])
                 self.own[topic] = self.dimension(rule) or 'count'
         self.cache = {}
+        self.cell = None  # heading and text of the table cell that is being read
 
     def named(self, text, kind):
         """Names in the text. A longer name wins over a shorter one inside it."""
@@ -297,12 +304,21 @@ class Vocabulary:
 
     def statements(self, lines):
         """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
+        lead, before = '', {}
+        for n, t in lines:
+            before[n] = lead
+            if t and not t.startswith(('|', '<t', '</t')):
+                lead = t
         for block in grids(lines):
+            if (intro := before.get(block[0][0], '')).endswith((':', '：')) and EXAMPLE.search(intro):
+                continue  # "a fictional example of pricing tiers"
             head = block[0][1]
             for n, row in block[1:]:
                 for i, c in enumerate(row[1:], 1):
                     if i < len(head) and (re.search(r'\d', c) or UNLIMITED.search(c)):
+                        self.cell = (head[i], c)
                         yield n, f'{head[i]} · {row[0]}', with_unit(c, head[i], row[0]), ''
+        self.cell = None
         owner = {}  # plan named by the heading above, and by the line that introduces a list
         for n, t in joined_tags(lines):
             plan = {k for *_, k in self.named(simplify(t), 'plan')}
@@ -394,6 +410,7 @@ class Vocabulary:
                             value=value,
                             raw=raw,
                             when=when,
+                            cell=self.cell,
                             excerpt=holder if not context else f'{context}：{holder}',
                         )
                     )

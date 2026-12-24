@@ -50,6 +50,14 @@ Set the mode to `trial` to receive full reports without blocking merges. The set
 
 A nearby correction blocks when it gives another amount or another currency. When it names a future date, it is a hint until that day, judged by the local calendar of the machine. Run the check on a schedule if you need to know on the day itself.
 
+## Start without rules
+
+`python -B tools/speclens/discover.py --root PROJECT` needs no configuration and calls no model. It lists measures that have different values on different pages, for a person to judge, and drafts rules where pages agree. Name special plans with `--plan launch=Launch`.
+
+On 2026-10-01 Neon raised its Free storage limit from 0.5 GB to 1 GB and changed 54 files. Run on `content/docs` after that commit (ad879d925), the command lists a migration guide that still says 512 MB. The commit had not touched it, and Neon deleted the page seven days later. The same run also lists amounts that do not conflict. We picked this commit, so it says nothing about how often the tool finds something.
+
+Documents may quote JSON data as `{limits.pro.disk}`. Register the file with `"variables": {"limits": "data/limits.json"}`. New sentences with an amount that the program cannot place are listed in the report and under `unread` in coverage.json.
+
 ## Source files and amounts
 
 A rule may name a line in a `.tsx`, `.ts`, `.vue`, `.html`, `.json`, `.yaml` or similar file. Use `after` when the same line appears more than once. It reads the first match below that text.
