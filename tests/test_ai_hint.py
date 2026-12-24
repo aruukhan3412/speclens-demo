@@ -1,0 +1,146 @@
+"""The AI step with a stand-in for the network: no key and no cost."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools/ai_hint'))
+import ai_hint
+
+KEY = 'test-key-that-must-not-appear'
+FAQ = '专业版支持随时降级，剩余费用按天退还。'
+PRICING = '专业版一经购买不支持退款。'
+
+
+def hint(*places, problem='退款说法不一致', suggestion='先确认哪个是对的'):
+    return dict(problem=problem, suggestion=suggestion, places=[dict(file=f, quote=q) for f, q in places])
+
+
+REAL = hint(('docs/faq.md', FAQ), ('docs/pricing.md', PRICING))
+
+
+class Hints(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.base, self.root = Path(folder.name) / 'base', Path(folder.name) / 'candidate'
+        for side in (self.base, self.root):
+            shutil.copytree(ROOT / 'tests/fixture', side)
+        self.write('docs/pricing.md', PRICING, self.base)
+        self.write('docs/pricing.md', PRICING)
+        self.write('docs/faq.md', FAQ)
+
+    def write(self, name, text, side=None):
+        with open((side or self.root) / name, 'a', encoding='utf8') as f:
+            f.write(f'\n\n{text}\n')
+
+    def run_it(self, hints=(), key=KEY, stop='end_turn', error=None, old=(), pr=True):
+        self.calls = []
+
+        def send(url, body, headers, method='POST', tries=3):
+            self.calls.append((method, url, body, headers))
+            if 'anthropic' in url:
+                if error:
+                    raise error
+                text = json.dumps(dict(hints=list(hints)), ensure_ascii=False)
+                return dict(stop_reason=stop, content=[dict(type='thinking'), dict(type='text', text=text)], usage={})
+            return list(old) if method == 'GET' else {}
+
+        env = dict(ANTHROPIC_API_KEY=key, GITHUB_REPOSITORY='a/b', GITHUB_TOKEN='t', PR_NUMBER='7' if pr else '')
+        out = io.StringIO()
+        with mock.patch.object(ai_hint, 'send', send), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
+            os.environ.pop('GITHUB_STEP_SUMMARY', None)
+            with mock.patch.object(sys, 'argv', ['x', '--root', str(self.root), '--base', str(self.base)]):
+                self.assertEqual(ai_hint.main(), 0)
+        self.assertNotIn(KEY, out.getvalue())
+        return out.getvalue()
+
+    def asked(self):
+        return [c for c in self.calls if 'anthropic' in c[1]]
+
+    def posted(self):
+        return [c for c in self.calls if c[0] in ('POST', 'PATCH') and 'anthropic' not in c[1]]
+
+    def test_a_real_contradiction_is_posted_with_its_lines(self):
+        out = self.run_it([REAL])
+        line = (self.root / 'docs/faq.md').read_text(encoding='utf8').splitlines().index(FAQ) + 1
+        self.assertIn(f'docs/faq.md 第 {line} 行', out)
+        self.assertIn('本次改动带来', out)
+        self.assertEqual([c[0] for c in self.posted()], ['POST'])
+        self.assertNotIn(KEY, json.dumps(self.posted()))
+
+    def test_an_invented_quotation_is_dropped(self):
+        out = self.run_it([hint(('docs/faq.md', FAQ), ('docs/pricing.md', '专业版可以全额退款。'))])
+        self.assertIn('没有发现规则以外的矛盾', out)
+        self.assertIn('另有 1 条', out)
+
+    def test_an_unknown_file_or_a_single_place_is_dropped(self):
+        for bad in (hint(('docs/none.md', FAQ), ('docs/faq.md', FAQ)), hint(('docs/faq.md', FAQ), ('docs/faq.md', FAQ))):
+            self.assertIn('没有发现规则以外的矛盾', self.run_it([bad]))
+
+    def test_registered_sentences_are_left_to_the_rules(self):
+        lines = {n: (self.root / n).read_text(encoding='utf8').splitlines() for n in ('docs/faq.md', 'docs/pricing.md')}
+        pair = [(n, next(x for x in ls if '流量' in x and '250' in x)) for n, ls in lines.items()]
+        self.assertIn('没有发现规则以外的矛盾', self.run_it([hint(*pair)]))
+
+    def test_an_older_contradiction_is_marked(self):
+        self.write('docs/faq.md', FAQ, self.base)
+        self.write('docs/backup.md', '备份可以手动下载。')
+        self.assertIn('原来就有', self.run_it([REAL]))
+
+    def test_model_text_cannot_mention_link_or_format(self):
+        out = self.run_it([dict(REAL, problem='@someone <img src=x> [点这里](https://evil.example/a)\n# 标题')])
+        for bad in ('@someone', '<img', 'evil.example', '\n# '):
+            self.assertNotIn(bad, out)
+        self.assertIn('\\[点这里\\]', out)
+
+    def test_the_comment_is_rewritten_not_repeated(self):
+        mine = dict(id=5, body=ai_hint.MARK + ' old', user=dict(login='github-actions[bot]'))
+        fake = dict(id=4, body=ai_hint.MARK + ' old', user=dict(login='someone'))
+        self.run_it([REAL], old=[fake, mine])
+        self.assertEqual([(c[0], c[1][-10:]) for c in self.posted()], [('PATCH', 'comments/5')])
+
+    def test_no_key_and_no_change_cost_nothing(self):
+        self.assertIn('还没有设置 API key', self.run_it(key=''))
+        self.assertEqual((self.asked(), self.posted()), ([], []))
+        shutil.rmtree(self.root)
+        shutil.copytree(self.base, self.root)
+        self.assertIn('文档没有变化', self.run_it())
+        self.assertEqual(self.asked(), [])
+
+    def test_failures_are_reported_and_never_fail_the_run(self):
+        mine = dict(id=5, body=ai_hint.MARK, user=dict(login='github-actions[bot]'))
+        wrong = urllib.error.HTTPError('https://api.anthropic.com', 401, 'x', {}, None)
+        self.assertIn('API key 无效', self.run_it(error=wrong, old=[mine]))
+        self.assertIn('没有结果', self.posted()[0][2]['body'])
+        self.assertIn('连接不上', self.run_it(error=urllib.error.URLError('x')))
+        self.assertEqual(self.posted(), [])
+        self.assertIn('没有给出完整回答', self.run_it(stop='max_tokens'))
+        self.assertIn('程序出错', self.run_it([dict(problem='x')]))
+
+    def test_links_out_of_the_project_are_not_read(self):
+        secret = self.root.parent / 'secret.md'
+        secret.write_text('SECRET', encoding='utf8')
+        (self.root / 'docs/link.md').symlink_to(secret)
+        config = json.loads((self.root / 'speclens.json').read_text(encoding='utf8'))
+        config['rules'][0]['sources'][0]['file'] = '../secret.md'
+        (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+        self.run_it([])
+        self.assertNotIn('SECRET', json.dumps(self.asked()[0][2]))
+
+    def test_changed_pages_are_sent_first_when_there_is_too_much(self):
+        docs = {'a.md': 'x' * 60, 'b.md': 'y' * 60}
+        self.assertEqual(ai_hint.choose(docs, {'a.md': 'x' * 60, 'b.md': 'old'}, 100), (['b.md'], ['a.md']))
+
+
+if __name__ == '__main__':
+    unittest.main()

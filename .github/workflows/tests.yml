@@ -24,7 +24,7 @@ jobs:
       - name: Test the checker itself
         run: uv run --no-project --python ${{ matrix.python }} python -B -m unittest discover -s tests -v
       - name: Lint
-        run: uvx ruff@0.16.9 check tools tests/test_release.py tests/test_attacks.py tests/test_amounts.py tests/test_discover.py benchmark/wording benchmark/supabase.py
+        run: uvx ruff@0.16.9 check tools tests/test_release.py tests/test_attacks.py tests/test_amounts.py tests/test_discover.py tests/test_ai_hint.py benchmark/wording benchmark/supabase.py
   action:
     runs-on: ubuntu-latest
     timeout-minutes: 5
