@@ -32,9 +32,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Run the published action on this repository
+      # Fixed documents, so that a change to docs/ is judged by the SpecLens workflow alone.
+      - name: Run the published action on the test documents
         id: speclens
         uses: ./
+        with:
+          root: tests/fixture
       - name: The report exists
         env:
           REPORT: ${{ steps.speclens.outputs.report }}
