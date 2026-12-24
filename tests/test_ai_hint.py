@@ -95,6 +95,17 @@ class Hints(unittest.TestCase):
         pair = [(n, next(x for x in ls if '流量' in x and '250' in x)) for n, ls in lines.items()]
         self.assertIn('没有发现规则以外的矛盾', self.run_it([hint(*pair)]))
 
+    def test_hints_covered_by_rules_do_not_push_others_out(self):
+        lines = {n: (self.root / n).read_text(encoding='utf8').splitlines() for n in ('docs/faq.md', 'docs/pricing.md')}
+        pair = [(n, next(x for x in ls if '流量' in x and '250' in x)) for n, ls in lines.items()]
+        self.assertIn('退款说法不一致', self.run_it([hint(*pair)] * 12 + [REAL]))
+        self.assertIn(f'最多 {ai_hint.MAX_ASKED} 处', self.asked()[0][2]['messages'][1]['content'])
+
+    def test_a_long_list_says_how_many_are_left_out(self):
+        out = self.run_it([REAL] * 13)
+        self.assertEqual(out.count('- 建议'), 10)
+        self.assertIn('还有 3 处没有列出', out)
+
     def test_an_older_contradiction_is_marked(self):
         self.write('docs/faq.md', FAQ, self.base)
         self.write('docs/backup.md', '备份可以手动下载。')

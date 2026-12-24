@@ -238,7 +238,7 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 **启用**：在仓库 Settings → Secrets and variables → Actions 中新建名为 `DEEPSEEK_API_KEY` 的 Secret。没有设置时自动跳过。默认模型为 `deepseek-flash`，可用同一页面的变量 `SPECLENS_AI_MODEL` 更换。
 
-- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 5 条。
+- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 10 条，超出时注明数量。
 - 引用真实不代表结论正确，仍需人工确认。
 - 余额不足、网络异常或回答不完整时，只说明原因，不影响合并。请勿将此检查设为必需。
 - 文档、标准值与改动内容会发送给 DeepSeek。内部文档请先取得许可。
