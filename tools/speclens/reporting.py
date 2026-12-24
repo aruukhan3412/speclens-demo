@@ -152,7 +152,7 @@ def verdict(rows, maybe=(), extra=()):
     return 'pass', '已登记规则检查通过'
 
 
-def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=()):
+def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=()):
     bad = [r for r in rows if failing(r)]
     level, title = verdict(rows, maybe, [*guarded, *weaker])
     lines = [
@@ -266,6 +266,10 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=()):
             + [f'- {cell(title_of(r))}：{LABELS[r["status"]]}' for r in good]
             + ['', '</details>', '']
         )
+    if unclear:
+        lines += [f'<details><summary>本次新增、程序未能判断的语句（{len(unclear)} 条，建议人工查看）</summary>', '']
+        lines += [f'- {cell(x["file"])} 第 {x["line"]} 行：{cell(x["excerpt"])}' for x in unclear[:30]]
+        lines += ['', '</details>', '']
     if info:
         lines += (
             ['<details><summary>本次检查范围</summary>', ''] + [f'- {cell(x)}' for x in info] + ['', '</details>', '']

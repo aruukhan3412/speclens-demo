@@ -4,11 +4,11 @@ import json
 import re
 
 import policy
-from documents import UNIT_WORD, clean, core, page_lines, read, relative_path, unique
+from documents import UNIT_WORD, clean, core, page_lines, read, relative_path, unique, variables
 from units import WORDS, measure, multiplier
 
 TYPES = dict(
-    top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore', 'plans'},
+    top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore', 'plans', 'variables'},
     rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy', 'terms'},
     source={'file', 'line', 'unit', 'values', 'column', 'note', 'after'},
 )
@@ -47,6 +47,7 @@ def settings(root):
     return dict(
         scan=data.get('scan', []),
         mode=data.get('mode', 'standard'),
+        variables=data.get('variables', {}),
         plans=plan_names(data.get('plans', {})),
         approvals=entries(data, 'approvals', {'rule', 'reason'}),
         ignore=entries(data, 'ignore', {'file', 'text', 'reason'}),
@@ -91,6 +92,7 @@ def contracts(root):
     if not isinstance(scan, list) or any(not isinstance(g, str) or g.startswith('/') or '..' in g for g in scan):
         raise ValueError('scan must be a list of relative patterns such as docs/**/*.md')
     settings(root)
+    variables(root)
     result = {}
     for rule in data['rules']:
         k = rule.get('id')
