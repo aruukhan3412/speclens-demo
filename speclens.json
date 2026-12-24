@@ -108,6 +108,408 @@
           "column": "专业版"
         }
       ]
+    },
+    {
+      "id": "rule-7",
+      "scope": "项目数 · 免费版",
+      "terms": [
+        "项目数",
+        "创建项目",
+        "个项目"
+      ],
+      "policy": "free-projects",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 可创建项目数 | {value} 个 | {_} 个 |",
+          "unit": "个",
+          "column": "免费版"
+        },
+        {
+          "file": "docs/team.md",
+          "line": "免费版最多创建 {value} 个项目",
+          "unit": "个"
+        }
+      ]
+    },
+    {
+      "id": "rule-8",
+      "scope": "项目数 · 专业版",
+      "terms": [
+        "项目数",
+        "创建项目",
+        "个项目"
+      ],
+      "policy": "pro-projects",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 可创建项目数 | {_} 个 | {value} 个 |",
+          "unit": "个",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/team.md",
+          "line": "专业版最多创建 {value} 个项目",
+          "unit": "个"
+        }
+      ]
+    },
+    {
+      "id": "rule-9",
+      "scope": "团队人数 · 免费版",
+      "terms": [
+        "团队人数",
+        "人一起使用"
+      ],
+      "policy": "free-members",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 团队人数上限 | {value} 人 | {_} 人 |",
+          "unit": "人",
+          "column": "免费版"
+        },
+        {
+          "file": "docs/team.md",
+          "line": "免费版最多 {value} 人一起使用",
+          "unit": "人"
+        }
+      ]
+    },
+    {
+      "id": "rule-10",
+      "scope": "团队人数 · 专业版",
+      "terms": [
+        "团队人数",
+        "人一起使用"
+      ],
+      "policy": "pro-members",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 团队人数上限 | {_} 人 | {value} 人 |",
+          "unit": "人",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/team.md",
+          "line": "专业版最多 {value} 人一起使用",
+          "unit": "人"
+        }
+      ]
+    },
+    {
+      "id": "rule-11",
+      "scope": "访问密钥数量 · 免费版",
+      "terms": [
+        "访问密钥"
+      ],
+      "policy": "free-keys",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 访问密钥数量 | {value} 个 | {_} 个 |",
+          "unit": "个",
+          "column": "免费版"
+        },
+        {
+          "file": "docs/api.md",
+          "line": "免费版每个项目最多创建 {value} 个访问密钥",
+          "unit": "个"
+        }
+      ]
+    },
+    {
+      "id": "rule-12",
+      "scope": "访问密钥数量 · 专业版",
+      "terms": [
+        "访问密钥"
+      ],
+      "policy": "pro-keys",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 访问密钥数量 | {_} 个 | {value} 个 |",
+          "unit": "个",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/api.md",
+          "line": "专业版每个项目最多创建 {value} 个访问密钥",
+          "unit": "个"
+        }
+      ]
+    },
+    {
+      "id": "rule-13",
+      "scope": "每分钟请求数 · 免费版",
+      "terms": [
+        "请求数",
+        "次请求"
+      ],
+      "policy": "free-rate",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 每分钟请求数 | {value} 次 | {_} 次 |",
+          "unit": "次",
+          "column": "免费版"
+        },
+        {
+          "file": "docs/api.md",
+          "line": "免费版每分钟最多 {value} 次请求",
+          "unit": "次"
+        }
+      ]
+    },
+    {
+      "id": "rule-14",
+      "scope": "每分钟请求数 · 专业版",
+      "terms": [
+        "请求数",
+        "次请求"
+      ],
+      "policy": "pro-rate",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 每分钟请求数 | {_} 次 | {value} 次 |",
+          "unit": "次",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/api.md",
+          "line": "专业版每分钟最多 {value} 次请求",
+          "unit": "次"
+        }
+      ]
+    },
+    {
+      "id": "rule-15",
+      "scope": "操作记录保留 · 专业版",
+      "terms": [
+        "操作记录"
+      ],
+      "policy": "pro-audit",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 操作记录保留 | 不提供 | {value} 天 |",
+          "unit": "天",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/security.md",
+          "line": "专业版的操作记录保留 {value} 天，只有所有者和管理员可以导出",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-16",
+      "scope": "邮件支持响应时间 · 专业版",
+      "terms": [
+        "邮件支持",
+        "响应时间"
+      ],
+      "policy": "pro-reply",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 邮件支持响应时间 | 不提供 | {value} 小时 |",
+          "unit": "小时",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/support.md",
+          "line": "专业版提供邮件支持，工作日 {value} 小时内回复",
+          "unit": "小时"
+        }
+      ]
+    },
+    {
+      "id": "rule-17",
+      "scope": "可用性承诺 · 专业版",
+      "terms": [
+        "可用性"
+      ],
+      "policy": "pro-uptime",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 可用性承诺 | 不提供 | {value}% |",
+          "unit": "%",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/support.md",
+          "line": "专业版承诺每月 {value}% 的可用性，没有达到时可以申请延长服务时间",
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "id": "rule-18",
+      "scope": "超额流量单价 · 专业版",
+      "terms": [
+        "超额流量"
+      ],
+      "policy": "pro-overage",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "| 超额流量单价 | 不适用 | {value} 元/GB |",
+          "unit": "元/GB",
+          "column": "专业版"
+        },
+        {
+          "file": "docs/refund.md",
+          "line": "专业版超额流量按 {value} 元/GB 计费",
+          "unit": "元/GB"
+        }
+      ]
+    },
+    {
+      "id": "rule-19",
+      "scope": "试用期 · 专业版",
+      "terms": [
+        "免费试用"
+      ],
+      "policy": "trial",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "新用户可以免费试用专业版 {value} 天",
+          "unit": "天"
+        },
+        {
+          "file": "docs/refund.md",
+          "line": "新用户可以免费试用专业版 {value} 天",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-20",
+      "scope": "退款期限 · 专业版",
+      "terms": [
+        "全额退款",
+        "退款期限"
+      ],
+      "policy": "refund",
+      "sources": [
+        {
+          "file": "docs/plans.md",
+          "line": "专业版购买后 {value} 天内可以申请全额退款",
+          "unit": "天"
+        },
+        {
+          "file": "docs/refund.md",
+          "line": "专业版购买后 {value} 天内可以申请全额退款，超过期限不退款",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-21",
+      "scope": "付款宽限期",
+      "terms": [
+        "宽限期"
+      ],
+      "policy": "grace",
+      "sources": [
+        {
+          "file": "docs/refund.md",
+          "line": "付款失败后有 {value} 天宽限期，期间服务正常使用",
+          "unit": "天"
+        },
+        {
+          "file": "docs/help.md",
+          "line": "付款失败后有 {value} 天宽限期，请在期限内更新付款方式",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-22",
+      "scope": "邀请链接有效期",
+      "terms": [
+        "邀请链接"
+      ],
+      "policy": "invite",
+      "sources": [
+        {
+          "file": "docs/team.md",
+          "line": "邀请链接 {value} 小时内有效",
+          "unit": "小时"
+        },
+        {
+          "file": "docs/help.md",
+          "line": "邀请链接 {value} 小时内有效",
+          "unit": "小时"
+        }
+      ]
+    },
+    {
+      "id": "rule-23",
+      "scope": "回收站保留时间",
+      "terms": [
+        "回收站"
+      ],
+      "policy": "trash",
+      "sources": [
+        {
+          "file": "docs/team.md",
+          "line": "删除的项目会进入回收站，{value} 天内可以恢复",
+          "unit": "天"
+        },
+        {
+          "file": "docs/help.md",
+          "line": "删除的项目 {value} 天内可以恢复，请到回收站操作",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-24",
+      "scope": "删除账号冷静期",
+      "terms": [
+        "冷静期"
+      ],
+      "policy": "cooling",
+      "sources": [
+        {
+          "file": "docs/security.md",
+          "line": "申请删除账号后有 {value} 天冷静期，期间可以撤销",
+          "unit": "天"
+        },
+        {
+          "file": "docs/help.md",
+          "line": "删除账号的冷静期为 {value} 天，期间可以在设置页撤销",
+          "unit": "天"
+        }
+      ]
+    },
+    {
+      "id": "rule-25",
+      "scope": "事件通知重试次数",
+      "terms": [
+        "重试"
+      ],
+      "policy": "retry",
+      "sources": [
+        {
+          "file": "docs/api.md",
+          "line": "通知发送失败时，最多重试 {value} 次",
+          "unit": "次"
+        },
+        {
+          "file": "docs/help.md",
+          "line": "系统最多重试 {value} 次",
+          "unit": "次"
+        }
+      ]
     }
   ]
 }

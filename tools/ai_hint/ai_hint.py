@@ -18,17 +18,25 @@ from pathlib import Path
 MARK = '<!-- speclens-ai-hint -->'
 MODEL = 'deepseek-flash'
 MAX_CHARS = 120_000
-MAX_HINTS = 5
+PAGES = ('.md', '.mdx')
+SKIP = {'node_modules', 'vendor', 'dist', 'build'}
+# The model does not know which sentences the rules cover, so it may name many of those first.
+# It gets room for them, and the limit on what readers see applies after they are removed.
+MAX_ASKED = 30
+MAX_HINTS = 10
 SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒，不做决定。
 
 只报告同时满足以下条件的问题：
-- 两处原文讲的是同一套餐、同一指标、同一条件，用户照着其中一处做会出错。
+- 两处原文讲的是同一套餐、同一指标、同一条件，用户照着其中一处做会出错。一处写“不能、不提供、只有、所有”，另一处却说某种情况下可以，而前一处附近没有提到这个例外，也属于这一类。
 - 能从两处各抄出一句原文作为证据。原文必须逐字照抄，不含行号，不改写，不省略。
 
 不要报告：
 - 单位换算后相等的数值（例如 7 天与 168 小时）、同义改写、文风和错别字。
 - 套餐、时间或条件不同造成的差异。
 - 只有一处提到、另一处没提到的内容。
+- 一处写默认值或概括说明，另一处写可选设置或更多细节，两处可以同时成立。
+- 原文附近已经写明的例外。报告前先重读两句原文的前后几句。
+- 同一个原因引起的多处差异，只报最清楚的一处。
 - 拿不准的猜测。没有问题时返回空列表，这是正常结果。
 
 problem 用一句话说清哪里矛盾，suggestion 用一句话说明该核对或修改哪里；不确定哪边正确时，请写“先确认哪个是对的”。
@@ -45,10 +53,16 @@ class Skip(Exception):
 
 
 def documents(root):
-    """Markdown under docs/ and every registered page. Links that lead elsewhere are never followed."""
+    """The pages that the rule check scans: folders with registered pages, `scan`, and the registered pages.
+    Links that lead elsewhere are never followed."""
     root = Path(root).resolve()
-    names = {p.relative_to(root).as_posix() for p in (root / 'docs').rglob('*') if p.suffix in ('.md', '.mdx')}
-    names |= {s['file'] for r in rules(root) for s in r.get('sources', [])}
+    registered = {s['file'] for r in rules(root) for s in r.get('sources', [])}
+    tops = {'docs'} | {f.split('/')[0] for f in registered if '/' in f and f.endswith(PAGES)}
+    scan = load(root, 'speclens.json').get('scan', [])
+    found = {p for top in tops for p in (root / top).rglob('*')}
+    found |= {p for x in scan if isinstance(x, str) and x and not x.startswith('/') and '..' not in x for p in root.glob(x)}
+    names = {p.relative_to(root).as_posix() for p in found if p.suffix in PAGES} | registered
+    names = {n for n in names if n in registered or not any(x in SKIP or x.startswith('.') for x in n.split('/'))}
     out = {}
     for name in sorted(names):
         path = root / name
@@ -72,13 +86,19 @@ def rules(root):
 
 
 def patterns(root):
-    """The registered sentences. The rule check already judges them, so AI hints made only of these are dropped."""
+    """The registered sentences and their rule. The rule check compares sentences of one rule with each other."""
     out = []
-    for rule in rules(root):
+    for n, rule in enumerate(rules(root)):
         for s in rule['sources']:
             parts = re.split(r'\{(?:value|_)\}', s.get('line', ''))
-            out.append((s['file'], re.compile(r'[\d,.]+'.join(re.escape(flat(p)) for p in parts))))
+            out.append((n, s['file'], re.compile(r'[\d,.]+'.join(re.escape(flat(p)) for p in parts))))
     return out
+
+
+def ignored(root):
+    """Sentences that somebody confirmed as correct, from the same list that the rule check uses."""
+    found = load(root, 'speclens.json').get('ignore', [])
+    return [(i['file'], flat(i['text'])) for i in found if isinstance(i, dict) and i.get('file') and i.get('text')]
 
 
 def flat(text):
@@ -108,10 +128,13 @@ def question(docs, base, sent, policies):
     changes = []
     for name in sorted(set(sent) | set(base)):
         if docs.get(name, '') != base.get(name, '') and (name in sent or name not in docs):
-            old, new = base.get(name, '').splitlines(), docs.get(name, '').splitlines()
+            if name not in base:
+                changes.append(f'新增 {name}，全文见上')  # sending it twice would only cost more
+                continue
+            old, new = base[name].splitlines(), docs.get(name, '').splitlines()
             changes += difflib.unified_diff(old, new, name, name, lineterm='', n=1)
     parts.append('<本次改动>\n' + '\n'.join(changes)[:MAX_CHARS] + '\n</本次改动>')
-    parts.append('请找出上面文档之间的矛盾，优先看与本次改动有关的内容，最多 %d 处。' % MAX_HINTS)
+    parts.append('请找出上面文档之间的矛盾，优先看与本次改动有关的内容，列出全部，最多 %d 处。' % MAX_ASKED)
     return '\n\n'.join(parts)
 
 
@@ -157,7 +180,7 @@ def read(content):
 def ask(text, key, model):
     body = {
         'model': model,
-        'max_tokens': 32000,
+        'max_tokens': 128000,  # reasoning counts too: 100,000 characters of real pages used up 32,000
         'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': text}],
         'response_format': {'type': 'json_object'},
     }
@@ -170,6 +193,8 @@ def ask(text, key, model):
         except OSError:
             raise Skip('连接不上 AI 服务') from None
         answer = reply['choices'][0]
+        if answer['finish_reason'] == 'length':
+            raise Skip('文档太长，AI 没有答完')
         if answer['finish_reason'] != 'stop':
             raise Skip('AI 没有给出完整回答')
         hints = read(answer['message']['content'])
@@ -191,8 +216,8 @@ def locate(quote, text):
     return None if at < 0 else [n for s, n in starts if s <= at][-1]
 
 
-def verify(hints, docs, base, known):
-    """Keep hints whose quotations are real, in two places, and not already judged by a rule."""
+def verify(hints, docs, base, known, accepted=()):
+    """Keep hints whose quotations are real, in two places, not judged by a rule and not ignored."""
     kept, dropped = [], 0
     for hint in hints:
         places = {}
@@ -205,13 +230,15 @@ def verify(hints, docs, base, known):
         if not places or len(places) < 2:
             dropped += 1
             continue
-        if all(any(f == file and r.search(flat(docs[file].splitlines()[line - 1])) for f, r in known) for file, line in places):
+        lines = [(file, flat(docs[file].splitlines()[line - 1])) for file, line in places]
+        covered = [{n for n, f, r in known if f == file and r.search(text)} for file, text in lines]
+        if set.intersection(*covered) or any(f == file and t in text for f, t in accepted for file, text in lines):
             dropped += 1
             continue
         new = any(flat(q) not in flat(base.get(f, '')) for (f, _), q in places.items())
         kept.append(dict(hint, places=places, new=new))
     kept.sort(key=lambda h: not h['new'])
-    return kept[:MAX_HINTS], dropped
+    return kept, dropped
 
 
 def plain(text):
@@ -225,20 +252,30 @@ def code(text):
     return '`' + text.replace('`', "'")[:300] + '`'
 
 
-def render(hints, dropped, left, model):
+def render(hints, dropped, left, model, changed=()):
     out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
     if not hints:
         out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
-    for n, h in enumerate(hints, 1):
+    older = False
+    for n, h in enumerate(hints[:MAX_HINTS], 1):
+        if not h['new'] and not older:
+            older = True  # not caused by this change, so folded away
+            out += ['<details><summary>原来就有的矛盾，与本次改动无关</summary>', '']
         out.append(f'**{n}. {plain(h["problem"])}**（{"本次改动带来" if h["new"] else "原来就有"}）')
         out.append('')
-        out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in h['places'].items()]
+        out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in list(h['places'].items())[:4]]
         out += [f'- 建议：{plain(h["suggestion"])}', '']
+    if older:
+        out += ['</details>', '']
     notes = [f'模型：{plain(model)}。引用的原文已由程序核对，结论由 AI 给出，可能有误，请人工确认。']
     if dropped:
-        notes.append(f'另有 {dropped} 条因原文对不上、证据不足或已由规则检查而没有列出。')
+        notes.append(f'另有 {dropped} 条因原文对不上、证据不足、已由规则检查或已登记忽略而没有列出。')
+    if len(hints) > MAX_HINTS:
+        notes.append(f'还有 {len(hints) - MAX_HINTS} 处没有列出，请先处理以上内容。')
     if left:
         notes.append(f'文档较多，有 {len(left)} 份没有交给 AI。')
+    if changed:
+        out += ['', f'**注意：这次改动的 {"、".join(code(c) for c in changed[:10])} 因篇幅太长没有检查，请人工查看。**']
     out += ['', '<sub>' + ''.join(notes) + '</sub>']
     return '\n'.join(out)
 
@@ -267,13 +304,14 @@ def check(root, base_root, key, model):
     if docs == base:
         raise Skip('文档没有变化，不需要调用 AI')
     sent, left = choose(docs, base)
-    if not sent:
-        raise Skip('没有可以交给 AI 的文档')
+    unread = [n for n in left if docs[n] != base.get(n)]
+    if not any(docs[n] != base.get(n) for n in sent) and not set(base) - set(docs):
+        raise Skip('这次改动的文档太长，没有检查')
     text = question(docs, base, sent, load(root, 'policies.json').get('policies', []))
     hints, usage = ask(text, key, model)
-    kept, dropped = verify(hints, {n: docs[n] for n in sent}, base, patterns(root))
+    kept, dropped = verify(hints, {n: docs[n] for n in sent}, base, patterns(root), ignored(root))
     print(f'用量：输入 {usage.get("prompt_tokens")}，输出 {usage.get("completion_tokens")} tokens')
-    return render(kept, dropped, left, model)
+    return render(kept, dropped, left, model, unread)
 
 
 def main():

@@ -95,10 +95,35 @@ class Hints(unittest.TestCase):
         pair = [(n, next(x for x in ls if '流量' in x and '250' in x)) for n, ls in lines.items()]
         self.assertIn('没有发现规则以外的矛盾', self.run_it([hint(*pair)]))
 
+    def test_hints_covered_by_rules_do_not_push_others_out(self):
+        lines = {n: (self.root / n).read_text(encoding='utf8').splitlines() for n in ('docs/faq.md', 'docs/pricing.md')}
+        pair = [(n, next(x for x in ls if '流量' in x and '250' in x)) for n, ls in lines.items()]
+        self.assertIn('退款说法不一致', self.run_it([hint(*pair)] * 12 + [REAL]))
+        self.assertIn(f'最多 {ai_hint.MAX_ASKED} 处', self.asked()[0][2]['messages'][1]['content'])
+
+    def test_a_long_list_says_how_many_are_left_out(self):
+        out = self.run_it([REAL] * 13)
+        self.assertEqual(out.count('- 建议'), 10)
+        self.assertIn('还有 3 处没有列出', out)
+
+    def test_registered_sentences_of_different_rules_are_shown(self):
+        pages = {n: (self.root / n).read_text(encoding='utf8').splitlines() for n in ('docs/faq.md', 'docs/backup.md')}
+        traffic = next(x for x in pages['docs/faq.md'] if '250' in x)
+        backup = next(x for x in pages['docs/backup.md'] if '168' in x)
+        self.assertIn('退款说法不一致', self.run_it([hint(('docs/faq.md', traffic), ('docs/backup.md', backup))]))
+
+    def test_an_ignored_sentence_is_not_reported_again(self):
+        config = json.loads((self.root / 'speclens.json').read_text(encoding='utf8'))
+        config['ignore'] = [dict(file='docs/faq.md', text=FAQ, reason='已确认')]
+        (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+        self.assertIn('没有发现规则以外的矛盾', self.run_it([REAL]))
+
     def test_an_older_contradiction_is_marked(self):
         self.write('docs/faq.md', FAQ, self.base)
         self.write('docs/backup.md', '备份可以手动下载。')
-        self.assertIn('原来就有', self.run_it([REAL]))
+        out = self.run_it([REAL])
+        self.assertIn('原来就有', out)
+        self.assertEqual((out.count('<details>'), out.count('</details>')), (1, 1))
 
     def test_model_text_cannot_mention_link_or_format(self):
         out = self.run_it([dict(REAL, problem='@someone <img src=x> [点这里](https://evil.example/a)\n# 标题')])
@@ -127,7 +152,8 @@ class Hints(unittest.TestCase):
         self.assertIn('没有结果', self.posted()[0][2]['body'])
         self.assertIn('连接不上', self.run_it(error=urllib.error.URLError('x')))
         self.assertEqual(self.posted(), [])
-        self.assertIn('没有给出完整回答', self.run_it(stop='length'))
+        self.assertIn('没有答完', self.run_it(stop='length'))
+        self.assertIn('没有给出完整回答', self.run_it(stop='content_filter'))
         for bad in (dict(problem='x'), 'x', dict(REAL, problem=3), dict(REAL, places=None)):
             self.assertIn('格式不对', self.run_it([bad]))
         empty = urllib.error.HTTPError('https://api.deepseek.com', 402, 'x', {}, None)
@@ -147,6 +173,31 @@ class Hints(unittest.TestCase):
         (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
         self.run_it([])
         self.assertNotIn('SECRET', json.dumps(self.asked()[0][2]))
+
+    def test_pages_the_rule_check_scans_are_sent(self):
+        config = json.loads((self.root / 'speclens.json').read_text(encoding='utf8'))
+        config['scan'] = ['blog/**/*.md']
+        config['rules'][0]['sources'].append(dict(file='help/a.md', line='x', unit='x'))
+        (self.root / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+        for name in ('blog/b.md', 'help/a.md', 'help/c.mdx', 'docs/node_modules/d.md', 'docs/.x/e.md', 'other/f.md'):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text('内容', encoding='utf8')
+        extra = set(ai_hint.documents(self.root)) - set(ai_hint.documents(self.base))
+        self.assertEqual(extra, {'blog/b.md', 'help/a.md', 'help/c.mdx'})
+
+    def test_a_new_page_is_sent_once(self):
+        self.write('docs/new.md', '全新的一页。')
+        self.run_it([])
+        text = self.asked()[0][2]['messages'][1]['content']
+        self.assertEqual(text.count('全新的一页'), 1)
+        self.assertIn('新增 docs/new.md', text)
+
+    def test_a_changed_page_that_is_too_long_is_named(self):
+        self.write('docs/long.md', '字' * 130_000)
+        self.assertIn('`docs/long.md` 因篇幅太长没有检查', self.run_it([]))
+        self.write('docs/faq.md', FAQ, self.base)
+        self.assertIn('这次改动的文档太长', self.run_it([]))
+        self.assertEqual(self.asked(), [])
 
     def test_changed_pages_are_sent_first_when_there_is_too_much(self):
         docs = {'a.md': 'x' * 60, 'b.md': 'y' * 60}

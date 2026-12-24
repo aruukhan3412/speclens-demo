@@ -227,7 +227,7 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 ## AI 提醒（可选）
 
-规则只检查登记过的内容。`docs/` 有改动时，`.github/workflows/ai-hint.yml` 会请 DeepSeek 查找规则没有覆盖的矛盾，并在合并请求中留言。
+规则只检查登记过的内容。文档有改动时，`.github/workflows/ai-hint.yml` 会请 DeepSeek 查找规则没有覆盖的矛盾，并在合并请求中留言。
 
 | | 固定规则 | AI 提醒 |
 | --- | --- | --- |
@@ -238,12 +238,13 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 **启用**：在仓库 Settings → Secrets and variables → Actions 中新建名为 `DEEPSEEK_API_KEY` 的 Secret。没有设置时自动跳过。默认模型为 `deepseek-flash`，可用同一页面的变量 `SPECLENS_AI_MODEL` 更换。
 
-- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 5 条。
+- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 10 条，超出时注明数量。
 - 引用真实不代表结论正确，仍需人工确认。
+- 确认是误报时，把其中一句原文登记到 `speclens.json` 的 `ignore`，以后不再提醒。原来就有的矛盾会折叠显示。
 - 余额不足、网络异常或回答不完整时，只说明原因，不影响合并。请勿将此检查设为必需。
 - 文档、标准值与改动内容会发送给 DeepSeek。内部文档请先取得许可。
 - 来自复刻仓库的合并请求不会运行，也接触不到密钥。拥有写入权限的成员可以修改工作流并读取密钥，请只授权可信的人。
-- 测试：76 道题各运行三次，114 次矛盾全部找到，114 次正常内容中误报 10 次（8.8%）。题目由 AI 编写、文档较短，不代表真实环境中的准确率，见[测试说明](benchmark/ai_hint/README.md)。
+- 测试：76 道题各运行三次，114 次矛盾全部找到，114 次正常内容中误报 9 次（7.9%，1.4.1）。用 Supabase 与 Neon 的公开文档试用时，约六成的提醒值得处理，其余为误会。题目由 AI 编写、文档较短，不代表真实环境中的准确率，见[测试说明](benchmark/ai_hint/README.md)。
 
 ## 演示场景
 

@@ -48,6 +48,158 @@
       "unit": "元",
       "owner": "产品负责人（示例）",
       "reason": "首次登记"
+    },
+    {
+      "id": "free-projects",
+      "name": "免费版项目数",
+      "value": 2,
+      "unit": "个",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-projects",
+      "name": "专业版项目数",
+      "value": 10,
+      "unit": "个",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "free-members",
+      "name": "免费版团队人数",
+      "value": 3,
+      "unit": "人",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-members",
+      "name": "专业版团队人数",
+      "value": 20,
+      "unit": "人",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "free-keys",
+      "name": "免费版访问密钥数量",
+      "value": 1,
+      "unit": "个",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-keys",
+      "name": "专业版访问密钥数量",
+      "value": 5,
+      "unit": "个",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "free-rate",
+      "name": "免费版每分钟请求数",
+      "value": 60,
+      "unit": "次",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-rate",
+      "name": "专业版每分钟请求数",
+      "value": 600,
+      "unit": "次",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-audit",
+      "name": "专业版操作记录保留",
+      "value": 90,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-reply",
+      "name": "专业版邮件响应时间",
+      "value": 24,
+      "unit": "小时",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-uptime",
+      "name": "专业版可用性承诺",
+      "value": 99.9,
+      "unit": "%",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "pro-overage",
+      "name": "专业版超额流量单价",
+      "value": 0.5,
+      "unit": "元/GB",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "trial",
+      "name": "试用期",
+      "value": 14,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "refund",
+      "name": "退款期限",
+      "value": 7,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "grace",
+      "name": "付款宽限期",
+      "value": 10,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "invite",
+      "name": "邀请链接有效期",
+      "value": 72,
+      "unit": "小时",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "trash",
+      "name": "回收站保留时间",
+      "value": 30,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "cooling",
+      "name": "删除账号冷静期",
+      "value": 15,
+      "unit": "天",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
+    },
+    {
+      "id": "retry",
+      "name": "事件通知重试次数",
+      "value": 5,
+      "unit": "次",
+      "owner": "产品负责人（示例）",
+      "reason": "首次登记"
     }
   ]
 }
