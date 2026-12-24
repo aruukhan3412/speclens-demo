@@ -4,11 +4,12 @@ import argparse
 import json
 import os
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 import doc_context  # noqa: F401
-from contracts import TYPES, contracts, known, policies, templates, trial, unit_of, validate  # noqa: F401
+from contracts import TYPES, contracts, known, policies, settings, templates, trial, unit_of, validate  # noqa: F401
 from documents import (  # noqa: F401
     DOCS,
     NUMBER,
@@ -60,12 +61,17 @@ from review import (  # noqa: F401
     compare,
     context_changes,
     context_label,
+    doc_files,
     failing,
     follow,
     footnotes,
+    fresh_approvals,
+    guarded_changes,
     hints,
     newcomers,
+    outside,
     rewritten,
+    stale_ignores,
 )
 from wording import (  # noqa: F401
     BASIS,
@@ -101,81 +107,102 @@ from wording import (  # noqa: F401
     words_of,
 )
 
+VERSION = '1.0.0'
+
+
+def coverage_notes(root, base, rows, rules, skipped, quiet):
+    """Say what was and was not checked, so that a pass is not read as more than it is."""
+    files = {s['file'] for r in rules.values() for s in r['sources']}
+    linked = sum(1 for r in rules.values() if r.get('policy'))
+    info = [
+        f'已登记规则 {len(rules)} 条，涉及 {len(files)} 份文档；共扫描 {len(doc_files(root, rules, settings(root)["scan"]))} 个文件',
+        '已与变更前版本对比：检查了新增内容和规则变更'
+        if base
+        else '未提供变更前版本：已检查当前全部内容，未检查规则变更，也无法区分新增与原有内容',
+        '严格模式：检查范围减少或识别到相关上下文变化时需复核'
+        if any(r.get('strict') for r in rules.values())
+        else '标准模式：至少两处仍一致时，个别缺失只提示',
+        f'已对照标准值的规则 {linked} 条，未对照 {len(rules) - linked} 条',
+    ]
+    info += [f'未检查 {name}：{why}' for name, why in skipped]
+    if beyond := outside(root, rules, settings(root)['scan']):
+        more = f' 等 {len(beyond)} 份' if len(beyond) > 5 else ''
+        info.append(f'扫描范围以外的文档：{"、".join(beyond[:5])}{more}。如需纳入，请在 speclens.json 的 scan 中登记')
+    for r in rows:
+        for h in r['history']:
+            outcome = '本次未再检出' if h['lifecycle'] == 'cleared' else '缺少可比证据'
+            info.append(f'{r["id"]} · {outcome} · 基线 {h["file"]} 第 {h["line"]} 行 · {h["fingerprint"]}')
+    table = policies(root)
+    if loose := sorted(set(table) - {r.get('policy') for r in rules.values()}):
+        info.append('未关联任何规则的标准值：' + '、'.join(table[k]['name'] for k in loose))
+    info += [f'ignore 中已失效的语句：{x["file"]}：{x["text"]}' for x in stale_ignores(root)]
+    if base:
+        used = {r['id'] for r in rows if r.get('approved')}
+        info += [
+            f'approvals 未生效：{k}（无需确认，或数值仍有冲突）' for k in fresh_approvals(root, base) if k not in used
+        ]
+    if not quiet and json.loads(read(root, 'speclens.json')).get('mode') == 'trial':
+        info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
+    return info
+
+
+def write_reports(out, rows, maybe, info, quiet, message, details):
+    out.mkdir(parents=True)
+    dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)
+    (out / 'report.md').write_text(message, encoding='utf8')
+    (out / 'report.html').write_text(report(rows, maybe, info, quiet), encoding='utf8')
+    (out / 'report.json').write_text(dump(rows), encoding='utf8')
+    (out / 'coverage.json').write_text(dump(details), encoding='utf8')
+
 
 def main():
-    cli = argparse.ArgumentParser()
-    cli.add_argument('--root', type=Path, default=Path.cwd())
-    cli.add_argument('--base', type=Path)
+    cli = argparse.ArgumentParser(description='Check product facts across documentation.')
+    cli.add_argument('--root', type=Path, default=Path.cwd(), help='project to check; default: current directory')
+    cli.add_argument('--base', type=Path, help='the same project before the change')
     cli.add_argument('--out', type=Path, help='new folder for the reports; default reports/<date and time>')
-    cli.add_argument('--summary', type=Path)
+    cli.add_argument('--summary', type=Path, help='append the Markdown report to this file')
+    cli.add_argument('--version', action='version', version=f'SpecLens {VERSION}')
     args = cli.parse_args()
+    root, base = args.root.resolve(), args.base.resolve() if args.base else None
+    out = args.out or Path('reports') / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     try:
-        rows = compare(args.root.resolve(), args.base.resolve() if args.base else None)
-        args.out = args.out or Path('reports') / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-        if args.out.exists():
-            raise ValueError(f'输出目录已存在，请换一个新目录，或省略 --out：{args.out}')
-        args.out.mkdir(parents=True)
-        rules = contracts(args.root.resolve())
-        skipped = []
-        maybe = hints(args.root.resolve(), args.base.resolve(), rows, rules, skipped) if args.base else []
-        files = {s['file'] for r in rules.values() for s in r['sources']}
-        info = [
-            f'已登记规则 {len(rules)} 条，涉及 {len(files)} 份文档',
-            '已与变更前版本对比：检查了新增内容和规则变更'
-            if args.base
-            else '未提供变更前版本：只检查已登记规则，未检查新增内容和规则变更',
-            '严格模式：检查范围减少或识别到相关上下文变化时需复核'
-            if any(r.get('strict') for r in rules.values())
-            else '标准模式：至少两处仍一致时，个别缺失只提示',
-        ]
-        info += [f'未检查 {name}：{why}' for name, why in skipped]
+        if out.exists():
+            raise ValueError(f'输出目录已存在，请换一个新目录，或省略 --out：{out}')
+        rules, skipped = contracts(root), []
+        rows = compare(root, base)
+        maybe = hints(root, base, rows, rules, skipped)
+        quiet = trial(root, base)
         for r in rows:
             r['hints'] = [h for h in maybe if h['id'] == r['id']]
-        for r in rows:
             r['blocking'] = failing(r)
-        for r in rows:
-            for h in r['history']:
-                outcome = '本次未再检出' if h['lifecycle'] == 'cleared' else '缺少可比证据'
-                info.append(f'{r["id"]} · {outcome} · 基线 {h["file"]} 第 {h["line"]} 行 · {h["fingerprint"]}')
-        quiet = trial(args.root.resolve(), args.base.resolve() if args.base else None)
-        table = policies(args.root.resolve())
-        loose = sorted(set(table) - {r.get('policy') for r in rules.values()})
-        info.append(
-            f'已对照标准值的规则 {sum(1 for r in rules.values() if r.get("policy"))} 条，未对照 {sum(1 for r in rules.values() if not r.get("policy"))} 条'
+        info = coverage_notes(root, base, rows, rules, skipped, quiet)
+        guarded = guarded_changes(root, base) if base else []
+        message = summary(rows, maybe, info, quiet, guarded)
+        details = dict(
+            version=VERSION,
+            compared=bool(base),
+            guarded_changes=guarded,
+            enforced=not quiet,
+            rules=len(rules),
+            files=sorted({s['file'] for r in rules.values() for s in r['sources']}),
+            outside=outside(root, rules, settings(root)['scan']),
+            skipped=[dict(file=a, reason=b) for a, b in skipped],
+            reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
         )
-        if loose:
-            info.append('未关联任何规则的标准值：' + '、'.join(table[k]['name'] for k in loose))
-        if not quiet and json.loads(read(args.root.resolve(), 'speclens.json')).get('mode') == 'trial':
-            info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
-        msg = summary(rows, maybe, info, quiet)
-        (args.out / 'report.md').write_text(msg, encoding='utf8')
-        (args.out / 'report.html').write_text(report(rows, maybe, info, quiet), encoding='utf8')
-        (args.out / 'report.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf8')
-        (args.out / 'coverage.json').write_text(
-            json.dumps(
-                dict(
-                    compared=bool(args.base),
-                    enforced=not quiet,
-                    rules=len(rules),
-                    files=sorted(files),
-                    skipped=[dict(file=a, reason=b) for a, b in skipped],
-                    reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
-                ),
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding='utf8',
-        )
+        write_reports(out, rows, maybe, info, quiet, message, details)
         if args.summary:
             with args.summary.open('a', encoding='utf8') as f:
-                f.write(msg)
+                f.write(message)
         sys.stdout.reconfigure(encoding='utf8')
-        print(msg)
+        print(message)
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             print('\n'.join(annotations(rows, maybe, quiet)))
         return int(any(map(failing, rows)) and not quiet)
     except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
         print('SpecLens configuration/input error:', type(exc).__name__, exc, file=sys.stderr)
+        return 2
+    except Exception:  # exit code 1 means "documents disagree"; a crash must never look like that
+        traceback.print_exc()
         return 2
 
 

@@ -8,10 +8,35 @@ from audit import FACTORS, WORDS
 from documents import UNIT_WORD, read, relative_path, unique
 
 TYPES = dict(
-    top={'schema', 'rules', 'scan', 'mode', 'note'},
+    top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore'},
     rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy'},
     source={'file', 'line', 'unit', 'values', 'column', 'note'},
 )
+
+
+def entries(data, key, fields):
+    """approvals and ignore are lists of small records in which every field is required text."""
+    items = data.get(key, [])
+    if not isinstance(items, list):
+        raise ValueError(f'{key} must be a list')
+    for x in items:
+        if (
+            not isinstance(x, dict)
+            or set(x) != fields
+            or any(not isinstance(v, str) or not v.strip() for v in x.values())
+        ):
+            raise ValueError(f'{key}: each entry needs exactly {", ".join(sorted(fields))}, all non-empty text')
+    return items
+
+
+def settings(root):
+    """Project settings that are not rules: extra folders to scan, confirmed exceptions, ignored lines."""
+    data = json.loads(read(root, 'speclens.json'), object_pairs_hook=unique)
+    return dict(
+        scan=data.get('scan', []),
+        approvals=entries(data, 'approvals', {'rule', 'reason'}),
+        ignore=entries(data, 'ignore', {'file', 'text', 'reason'}),
+    )
 
 
 def known(item, kind):
@@ -51,6 +76,7 @@ def contracts(root):
     scan = data.get('scan', [])
     if not isinstance(scan, list) or any(not isinstance(g, str) or g.startswith('/') or '..' in g for g in scan):
         raise ValueError('scan must be a list of relative patterns such as docs/**/*.md')
+    settings(root)
     result = {}
     for rule in data['rules']:
         k = rule.get('id')

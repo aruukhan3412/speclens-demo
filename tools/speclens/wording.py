@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from datetime import date
 from decimal import Decimal
+from functools import lru_cache
 
 import doc_context
 from audit import FACTORS, WORDS
@@ -25,6 +26,11 @@ FILLER = set(
 
 
 def words_of(t):
+    return list(_words(t))
+
+
+@lru_cache(maxsize=100000)
+def _words(t):
     """Words that carry meaning, without numbers, links and markup. Chinese text gives pairs of characters."""
     t = re.sub(r'\]\([^)]*\)', ']', t.replace('{value}', ' ').replace('{_}', ' '))
     out = [w for w in re.findall(r'[a-z][a-z-]*', t.casefold()) if w not in FILLER and w not in UNITS]
@@ -33,6 +39,7 @@ def words_of(t):
     return out
 
 
+@lru_cache(maxsize=100000)
 def alike(a, b):
     a, b = Counter(words_of(a)), Counter(words_of(b))
     if not a and not b:
@@ -46,6 +53,7 @@ PLAN_WORD = re.compile(
 )
 
 
+@lru_cache(maxsize=100000)
 def plan_of(text, a, b):
     """The plan a number belongs to: the nearest name before it in the sentence, or else right after it."""
     name = lambda m: (m[1] or m[2]).casefold()
@@ -57,6 +65,7 @@ def plan_of(text, a, b):
     return name(m) if m else None
 
 
+@lru_cache(maxsize=100000)
 def around(text, a, b):
     """The words next to a number, up to the end of its clause."""
     left = re.split(r'[.;:。；：|]\s|[;。；：|]', text[:a])[-1][-60:]
@@ -178,7 +187,7 @@ def sense(text, a, b):
     return dict(
         basis=find(own, BASIS),
         bases=find(text, BASIS),
-        limits=find(whole, LIMITS),
+        limits={k for k in find(whole, LIMITS) if k != '约数' or re.search(LIMITS[k], own, re.I)},
         span=bool(RANGE.search(text[:a])),
         own=find(own),
         period=find(own) or find(text),
@@ -253,6 +262,10 @@ CN_NUMBER = re.compile(
 )
 
 
+# "7 日" is a length of time; "9 月 7 日" and "7 日起" are dates.
+DAYS = re.compile(r'(?<![\d月.])(?<!月 )(\d+)\s*日(?![\u3400-\u9fff\d]|\s*\d)')
+
+
 def digits(text):
     """Write Chinese numerals in front of a unit as digits, so 七天 reads like 7 天."""
 
@@ -265,14 +278,22 @@ def digits(text):
                 now = CN[c]
         return total + now
 
-    return CN_NUMBER.sub(lambda m: f' {value(m[1])} ', text)
+    text = CN_NUMBER.sub(lambda m: f' {value(m[1])} ', text)
+    return DAYS.sub(r'\1 天', text)
+
+
+YUAN = re.compile(r'\s*(?:元|人民币|CNY|RMB)')
 
 
 def same_kind(text, s, line, cell=False):
+    return list(_same_kind(text, unit_of(s), line, cell))
+
+
+@lru_cache(maxsize=100000)
+def _same_kind(text, unit, line, cell):
     """Numbers written with the same currency sign or unit as the rule's number: value, text, likeness of the words around it."""
     left, right = line.split('{value}')
     money = re.search(r'[$€£¥]\s*$', left)
-    unit = unit_of(s)
     home = around(line, len(left), len(left) + 7)
     out = []
     for m in re.finditer(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![A-Za-z0-9_]*\d)', text):
@@ -281,12 +302,16 @@ def same_kind(text, s, line, cell=False):
         kind = WORDS.get(found[1], found[1]) if found else None
         if money:
             ok = bool(re.search(r'(?<![A-Za-z])' + re.escape(money[0].strip()) + r'\s*$', before))  # S$ is not $
+            ok = ok or money[0].strip() == '¥' and bool(YUAN.match(after))
         elif unit in FACTORS:
             ok = kind is not None and FACTORS[kind][0] == FACTORS[unit][0]
         else:
             # The word after the number says what is counted: "10 snapshots", "16 CU".
             want, near = words_of(right[:40])[:3], words_of(after[:40])[:3]
-            ok = (
+            ok = unit in ('元', '人民币', 'CNY', 'RMB') and bool(
+                re.search(r'(?<![A-Za-z])(?:[¥￥]|CNY|RMB)\s*$', before) or YUAN.match(after)
+            )
+            ok = ok or (
                 not found
                 and not re.search(r'[$€£¥]\s*$', before)
                 and (bool(want) and want[0] in near or bool(near) and near[0] in want)

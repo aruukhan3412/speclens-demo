@@ -171,6 +171,9 @@ def field(root, s):
 NEAR = 0.7  # how much of the old sentence must remain before a missing number is questioned
 
 
+STARTING = re.compile(r'默认|初始|新建|\b(?:default|initial(?:ly)?)\b', re.I)
+
+
 def reworded(root, rule, s, taken):
     """Find a sentence that was rewritten or moved. Returns every number it may hold, never a guess about which."""
     if s.get('values') is not None:
@@ -307,6 +310,11 @@ def reworded(root, rule, s, taken):
         kept = [b for b in close if b[10]]
         if len({b[4] for b in kept}) == 1:
             close = kept
+    if len({b[4] for b in close}) > 1 and all(b[3] == piece for b in close):
+        # "最大 60 TB，新建时默认 100 GB": the starting size is not the limit.
+        limit = [b for b in close if not STARTING.search(re.split(r'[，,；;。]', piece[: b[9]])[-1])]
+        if limit and not any(STARTING.search(x) for x in templates(s)):
+            close = limit
     if len({b[4] for b in close}) > 1 and all(b[3] == piece for b in close):
         ordered = sorted(close, key=lambda b: b[9])
         for line in templates(s):

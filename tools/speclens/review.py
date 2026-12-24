@@ -1,5 +1,6 @@
 """Compare two versions of the documents and collect findings."""
 
+import os
 import re
 from collections import Counter
 from datetime import date
@@ -7,9 +8,10 @@ from decimal import Decimal
 from pathlib import Path
 
 import doc_context
+import mentions
 import policy
 from audit import FACTORS, WORDS, fingerprint
-from contracts import contracts, policies, templates, unit_of
+from contracts import contracts, policies, settings, templates, unit_of
 from documents import DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
 from facts import check, value_key, with_columns
 from wording import (
@@ -54,6 +56,7 @@ def added(old, new):
 def newcomers(rule, result, name, fresh, heads=None):
     """New sentences that seem to be about the rule but give another number. A hint, not a verdict."""
     good = [h for h in result['evidence'] if h.get('value') and h['unit'] != 'enum']
+    kinds = {FACTORS[unit_of(s)][0] for s in rule['sources'] if s.get('values') is None and unit_of(s) in FACTORS}
     if result['state'] != 'match' or len(good) < (1 if rule.get('policy') else 2):
         return []
     value = Decimal(good[0]['value'])
@@ -75,6 +78,8 @@ def newcomers(rule, result, name, fresh, heads=None):
                 yield n, piece
 
     for n, piece in scoped():
+        if kinds and not any(a[0] in kinds for a in mentions.amounts(piece)):
+            continue  # no number with this rule's kind of unit
         if (
             (name, core(piece)) in cited
             or re.search(r'\bfrom\b.{1,25}\bto\b|从.{1,15}到', piece)
@@ -276,10 +281,34 @@ def rewritten(prev, cur):
     return out
 
 
+def fresh_approvals(root, base):
+    """Confirmations written in this very change. An old one never covers a later change."""
+    now = settings(root)['approvals']
+    before = settings(base)['approvals'] if base else []
+    return {x['rule']: x['reason'].strip() for x in now if x not in before}
+
+
+def approvable(cur, prev, guard, ruling, unlinked):
+    """A person may retire a rule, unlink it or accept new wording. Wrong or conflicting numbers stay blocked."""
+    if cur is None:
+        return True
+    if cur['state'] != 'match':
+        return False
+    if ruling and ruling['blocking'] and not unlinked:
+        return False
+    if guard and guard['state'] == 'conflict':
+        return False
+    if not guard or guard['state'] == 'match':
+        return unlinked
+    values = lambda x: {value_key(h) for h in x['evidence'] if 'value' in h}
+    return values(cur) == values(prev) or bool(ruling and not unlinked)
+
+
 def compare(root, base=None):
     new = contracts(root)
     old = contracts(base) if base else {}
     table, old_table = policies(root), policies(base) if base else {}
+    approvals = fresh_approvals(root, base) if base else {}
     # The link to an approved value is judged on its own; it does not change what the rule reads.
     links, old_links = ({k: r.get('policy') for k, r in x.items()} for x in (new, old))
     new, old = ({k: {a: b for a, b in r.items() if a != 'policy'} for k, r in x.items()} for x in (new, old))
@@ -357,9 +386,13 @@ def compare(root, base=None):
                 and any(h['file'] == note['file'] and 'value' in h for h in cur['evidence'])
             )
             closed.append(dict(note, lifecycle='cleared' if verified else 'unverified', blocking=False))
-        if any(h['blocking'] for h in context) and (not guard or guard['state'] == 'match'):
-            status = 'context_review'
         ruling = policy.judge(links.get(k), table, old_links.get(k), old_table, cur)
+        unlinked = bool(ruling and not links.get(k))
+        approved = approvals.get(k) if approvable(cur, prev, guard, ruling, unlinked) else None
+        if approved and unlinked:
+            ruling['blocking'] = False
+        if any(h['blocking'] for h in context) and (approved or not guard or guard['state'] == 'match'):
+            status = 'context_review'
         if (
             ruling
             and ruling['blocking']
@@ -380,24 +413,57 @@ def compare(root, base=None):
                 context=context,
                 history=closed,
                 strict=strict,
+                approved=approved,
                 rewritten=rewritten(prev, cur) if prev and cur and old[k] == new[k] else [],
             )
         )
     return out
 
 
-def hints(root, base, rows, rules, skipped=None):
-    """Look at every sentence this change added, in the folders the rules cover. Hints never block."""
+SKIP_DIRS = {'node_modules', 'vendor', 'dist', 'build', 'tests', 'test', 'reports', 'fixtures'}
+
+
+def doc_files(root, rules, scan):
+    """Pages to look through: every folder that holds a registered page, plus the patterns in `scan`."""
     tops = {Path(s['file']).parts[0] for r in rules.values() for s in r['sources']}
-    columned = {
-        k: with_columns(base if all((base / s['file']).is_file() for s in r['sources']) else root, r)
-        for k, r in rules.items()
-    }
+    found = {x for top in tops for x in ([root / top] if (root / top).is_file() else (root / top).rglob('*'))}
+    found |= {x for pattern in scan for x in root.glob(pattern)}
+    return sorted(x for x in found if x.is_file())
+
+
+def outside(root, rules, scan):
+    """Documentation that nobody asked to scan. Reported, so that silence is not mistaken for a pass."""
+    covered, out = set(doc_files(root, rules, scan)), []
+    for folder, folders, names in os.walk(root):
+        folders[:] = sorted(d for d in folders if not d.startswith('.') and d not in SKIP_DIRS)
+        out += [Path(folder, n) for n in sorted(names) if Path(n).suffix.lower() in DOCS]
+    return [p.relative_to(root).as_posix() for p in out if p not in covered]
+
+
+def expected_value(row, rule, table):
+    """The amount every page should give: the approved value, or else what the registered pages agree on."""
+    if rule.get('policy') in table:
+        return table[rule['policy']]['value'], table[rule['policy']]['raw']
+    good = [h for h in row['current']['evidence'] if 'value' in h and h.get('unit') != 'enum']
+    if row['current']['state'] != 'match' or len(good) < 2:
+        return None
+    return Decimal(good[0]['value']) * (10000 if good[0]['unit'] == '万元' else 1), good[0]['raw']
+
+
+def hints(root, base, rows, rules, skipped=None):
+    """Look through every page for statements that give another number. Hints never block.
+
+    Old statements are reported again on every run, until they are corrected or listed under `ignore`."""
+    config, table = settings(root), policies(root)
+    use = base if base and all((base / s['file']).is_file() for r in rules.values() for s in r['sources']) else root
+    columned = {k: with_columns(use, r) for k, r in rules.items()}
+    silenced = {}
+    for x in config['ignore']:
+        silenced.setdefault(x['file'], set()).add(core(x['text']))
+    active = [r for r in rows if r['current'] and r['id'] in rules]
     out = []
-    for p in sorted(x for top in tops for x in ([root / top] if (root / top).is_file() else (root / top).rglob('*'))):
+    for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
-        if not p.is_file():
-            continue
         why = ''
         if re.search(r'(?:^|/)(?:changelog|release-?notes|更新日志)(?:/|\.[a-z]+$)', name, re.I):
             why = '更新日志'
@@ -409,23 +475,74 @@ def hints(root, base, rows, rules, skipped=None):
         if not why:
             try:
                 new = read(root, name)
-                old = read(base, name) if (base / name).is_file() else ''
+                old = read(base, name) if base and (base / name).is_file() else ''
             except ValueError as err:
                 why = str(err)
         if why:
             if skipped is not None:
                 skipped.append((name, why))
             continue
-        if new == old:
-            continue
-        fresh = added(old, new)
-        heads = headings(list(visible(new)))
-        for row in rows:
-            if fresh and row['current'] and row['id'] in rules:
-                out += [
-                    dict(h, rule=row['current']['scope'], id=row['id'])
-                    for h in newcomers(columned[row['id']], row['current'], name, fresh, heads)
-                ]
+        lines = list(visible(new))
+        quiet = {n for n, t in lines if core(t) in silenced.get(name, ())}
+        everything = added('', new)
+        fresh = added(old, new) if new != old else []
+        first_seen = {n for n, _ in fresh}
+        heads = headings(lines)
+        page_claims = mentions.claims(lines)
+        before = (
+            {(c['topic'], c['plan'], c['value'], c['excerpt']) for c in mentions.claims(visible(old))} if old else set()
+        )
+        for row in active:
+            rule = rules[row['id']]
+            # Table rows already read by the rule, and sentences reported by the context check, are not news.
+            told = {h['line'] for h in row['current']['evidence'] if h['file'] == name and 'line' in h}
+            told |= {h['line'] for h in row.get('context', ()) if h['file'] == name}
+            # Next to a registered sentence that disappeared, every candidate matters.
+            missing = any('gone' in h and h['file'] == name for h in row['current']['evidence'])
+            gone = {n for n, _ in everything} if missing else set()
+            found = {h['line']: h for h in newcomers(columned[row['id']], row['current'], name, everything, heads)}
+            found = {n: h for n, h in found.items() if n in gone or not mentions.unrelated(h['excerpt'])}
+            for h in found.values():
+                h['lifecycle'] = 'observed' if not base else 'introduced' if h['line'] in first_seen else 'persistent'
+            want = expected_value(row, rule, table)
+            # The sentence lists several amounts, and the one for this rule is right.
+            right = mentions.agreeing(rule, want[0], page_claims) if want else set()
+            found = {n: h for n, h in found.items() if n in gone or (n, h['excerpt']) not in right}
+            for c in mentions.differing(rule, want[0], page_claims) if want else ():
+                if c['line'] in found or c['line'] in told:
+                    continue
+                known_before = (c['topic'], c['plan'], c['value'], c['excerpt']) in before
+                found[c['line']] = dict(
+                    file=name,
+                    line=c['line'],
+                    raw=c['raw'] + (f'（{c["when"]}）' if c['when'] else ''),
+                    excerpt=c['excerpt'],
+                    expected=want[1],
+                    lifecycle='observed' if not base else 'persistent' if known_before else 'introduced',
+                )
+            out += [dict(found[n], rule=row['current']['scope'], id=row['id']) for n in sorted(found) if n not in quiet]
+    return out
+
+
+def guarded_changes(root, base):
+    """Files that decide what is checked. A change to them deserves a look even when every number agrees."""
+    names = {'.github/workflows/speclens.yml', '.github/CODEOWNERS', 'CODEOWNERS'}
+    for side in (root, base):
+        names |= {p.relative_to(side).as_posix() for p in (side / 'tools/speclens').glob('*.py')}
+    data = lambda p: p.read_bytes() if p.is_file() else None
+    return sorted(n for n in names if data(root / n) != data(base / n))
+
+
+def stale_ignores(root):
+    """Entries under `ignore` whose sentence is gone or was reworded; they no longer hide anything."""
+    out = []
+    for x in settings(root)['ignore']:
+        try:
+            seen = any(core(t) == core(x['text']) for _, t in visible(read(root, x['file'])))
+        except ValueError:
+            seen = False
+        if not seen:
+            out.append(x)
     return out
 
 
@@ -433,8 +550,10 @@ def failing(row):
     return (
         bool((row.get('policy') or {}).get('blocking'))
         or not row['current']
+        and not row.get('approved')
         or row.get('status') == 'context_review'
-        or bool(row.get('strict') and row.get('lost'))
-        or row['current']['state'] != 'match'
-        or (row['prior_rule_on_current'] or {'state': 'match'})['state'] != 'match'
+        or bool(row.get('strict') and row.get('lost') and not row.get('approved'))
+        or bool(row['current'] and row['current']['state'] != 'match')
+        or not row.get('approved')
+        and (row['prior_rule_on_current'] or {'state': 'match'})['state'] != 'match'
     )

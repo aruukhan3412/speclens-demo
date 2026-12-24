@@ -1,0 +1,255 @@
+"""Behaviour added in 1.0: persistent findings, confirmations, ignore list and the wide-net detector."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools/speclens'))
+import documents
+import mentions
+
+FIXTURE = ROOT / 'tests/fixture'
+PRICE = dict(
+    id='rule-6',
+    scope='每月价格 · 专业版',
+    policy='pro-price',
+    sources=[dict(file='docs/pricing.md', line='| 每月价格 | {_} 元 | {value} 元 |', unit='元', column='专业版')],
+)
+TABLE = dict(schema=1, policies=[dict(id='pro-price', name='专业版每月价格', value=99, unit='元', reason='首次登记')])
+DISK = '专业版最大磁盘为 60 TB。'
+LONGER = '专业版最大磁盘为约 60 TB。'
+
+
+class Project:
+    """A base and a candidate copy of the fixture that can be edited separately."""
+
+    def __init__(self, folder):
+        self.top = Path(folder)
+        self.sides = self.top / 'base', self.top / 'candidate'
+        for side in self.sides:
+            shutil.copytree(FIXTURE, side)
+            config = json.loads((side / 'speclens.json').read_text(encoding='utf8'))
+            config['rules'].append(PRICE)
+            (side / 'speclens.json').write_text(json.dumps(config), encoding='utf8')
+            (side / 'policies.json').write_text(json.dumps(TABLE), encoding='utf8')
+        self.runs = 0
+
+    def write(self, name, text, both=False):
+        for side in self.sides if both else self.sides[1:]:
+            (side / name).parent.mkdir(parents=True, exist_ok=True)
+            (side / name).write_text(text, encoding='utf8')
+
+    def replace(self, name, old, new):
+        path = self.sides[1] / name
+        text = path.read_text(encoding='utf8')
+        assert old in text, (name, old)
+        path.write_text(text.replace(old, new), encoding='utf8')
+
+    def config(self, edit, both=False):
+        for side in self.sides if both else self.sides[1:]:
+            data = json.loads((side / 'speclens.json').read_text(encoding='utf8'))
+            edit(data)
+            (side / 'speclens.json').write_text(json.dumps(data), encoding='utf8')
+
+    def check(self, base=True):
+        self.runs += 1
+        out = self.top / f'out{self.runs}'
+        args = [sys.executable, '-B', str(ROOT / 'tools/speclens/docs_ci.py'), '--root', str(self.sides[1])]
+        args += ['--out', str(out)] + (['--base', str(self.sides[0])] if base else [])
+        env = dict(os.environ, PYTHONIOENCODING='utf8', GITHUB_ACTIONS='true')
+        done = subprocess.run(args, capture_output=True, encoding='utf8', env=env)
+        rows = json.loads((out / 'report.json').read_text(encoding='utf8')) if out.exists() else []
+        return done.returncode, done.stdout + done.stderr, {r['id']: r for r in rows}
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.project = Project(folder.name)
+
+    def hints(self, rows):
+        return [(r, h['raw'], h['lifecycle']) for r, row in rows.items() for h in row['hints']]
+
+    def test_contradiction_is_reported_until_resolved(self):
+        self.project.write('docs/upgrade.md', DISK.replace('60', '64'))
+        self.assertEqual(self.hints(self.project.check()[2]), [('rule-1', '64 TB', 'introduced')])
+        self.assertEqual(self.hints(self.project.check(base=False)[2]), [('rule-1', '64 TB', 'observed')])
+        self.project.write('docs/upgrade.md', DISK.replace('60', '64'), both=True)
+        code, text, rows = self.project.check()
+        self.assertEqual((code, self.hints(rows)), (0, [('rule-1', '64 TB', 'persistent')]))
+        self.assertIn('此前已存在', text)
+
+    def test_ignore_needs_the_exact_sentence(self):
+        text = DISK.replace('60', '64')
+        self.project.write('docs/upgrade.md', text)
+        entry = dict(file='docs/upgrade.md', text=text, reason='旧活动页')
+        self.project.config(lambda d: d.update(ignore=[entry]))
+        self.assertEqual(self.hints(self.project.check()[2]), [])
+        self.project.write('docs/upgrade.md', DISK.replace('60', '70'))
+        code, text, rows = self.project.check()
+        self.assertEqual(self.hints(rows), [('rule-1', '70 TB', 'introduced')])
+        self.assertIn('ignore 中已失效的语句', text)
+
+    def test_table_rule_is_compared_with_prose(self):
+        for text in ('专业版每月价格为 129 元。', '专业版只要 129 元/月。', 'Pro costs ¥129 per month.'):
+            with self.subTest(text=text):
+                self.project.write('docs/buy.md', text)
+                self.assertEqual([h[0] for h in self.hints(self.project.check()[2])], ['rule-6'])
+        for text in ('专业版 ¥99/月。', '专业版按年付费为 999 元。', '专业版流量超出后每 GB 收取 0.5 元。'):
+            with self.subTest(text=text):
+                self.project.write('docs/buy.md', text)
+                self.assertEqual(self.hints(self.project.check()[2]), [])
+
+    def test_correct_summary_sentence_is_silent(self):
+        self.project.write('docs/plans.md', '专业版：60 TB 磁盘、250 GB 流量、备份保留 7 天，每月 99 元。')
+        self.assertEqual(self.hints(self.project.check()[2]), [])
+
+    def new_wording(self):
+        self.project.replace('docs/database-size.md', DISK, LONGER)
+
+        def edit(d):
+            source = next(s for s in d['rules'][0]['sources'] if s['file'] == 'docs/database-size.md')
+            source['line'] = source['line'].replace('为 {value}', '为约 {value}')
+
+        self.project.config(edit)
+
+    def approve(self, rule, both=False):
+        self.project.config(lambda d: d.update(approvals=[dict(rule=rule, reason='负责人已确认')]), both)
+
+    def test_new_wording_can_be_confirmed_in_the_same_change(self):
+        self.new_wording()
+        code, text, _ = self.project.check()
+        self.assertEqual(code, 1)
+        self.assertIn('approvals', text)
+        self.approve('rule-1')
+        code, text, rows = self.project.check()
+        self.assertEqual((code, rows['rule-1']['approved']), (0, '负责人已确认'))
+        self.assertIn('已确认的例外', text)
+
+    def test_confirmation_never_covers_wrong_numbers(self):
+        self.new_wording()
+        self.approve('rule-1')
+        self.project.replace('docs/database-size.md', '60 TB', '64 TB')
+        code, text, rows = self.project.check()
+        self.assertEqual((code, rows['rule-1']['approved']), (1, None))
+        self.assertIn('approvals 未生效', text)
+
+    def test_confirmation_never_covers_the_same_wrong_number_everywhere(self):
+        self.new_wording()
+        self.approve('rule-1')
+        for name in ('database-size', 'disk-types', 'pricing'):
+            self.project.replace(f'docs/{name}.md', '60 TB', '64 TB')
+        self.assertEqual(self.project.check()[0], 1)
+
+    def test_old_confirmation_does_not_cover_a_later_change(self):
+        self.approve('rule-1', both=True)
+        self.new_wording()
+        self.assertEqual(self.project.check()[0], 1)
+
+    def test_rule_can_be_retired_or_unlinked(self):
+        self.project.config(lambda d: d.update(rules=[r for r in d['rules'] if r['id'] != 'rule-4']))
+        self.assertEqual(self.project.check()[0], 1)
+        self.approve('rule-4')
+        self.assertEqual(self.project.check()[0], 0)
+
+    def test_confirmations_are_validated(self):
+        for bad in ([dict(rule='rule-1')], [dict(rule='rule-1', reason=' ')], 'rule-1', [dict(rule=1, reason='x')]):
+            with self.subTest(bad=bad):
+                self.project.config(lambda d, bad=bad: d.update(approvals=bad))
+                self.assertEqual(self.project.check()[0], 2)
+
+    def test_scan_adds_folders_and_gaps_are_stated(self):
+        self.project.write('blog/launch.md', DISK.replace('60', '64'))
+        code, text, rows = self.project.check()
+        self.assertEqual(self.hints(rows), [])
+        self.assertIn('扫描范围以外的文档：blog/launch.md', text)
+        self.project.config(lambda d: d.update(scan=['blog/**/*.md']))
+        self.assertEqual(self.hints(self.project.check()[2]), [('rule-1', '64 TB', 'introduced')])
+
+    def test_changed_checker_is_flagged(self):
+        self.project.write('.github/workflows/speclens.yml', 'jobs: {}')
+        self.assertIn('检查程序或流程有改动', self.project.check()[1])
+
+    def test_harmless_rewrites_do_not_block(self):
+        for name, old, new in [
+            ('docs/pricing.md', '7 天', '7 日'),
+            ('docs/pricing.md', '99 元', '¥99'),
+            ('docs/database-size.md', DISK, '专业版最大磁盘为 60 TB，约可存 1500 万张照片。'),
+            ('docs/database-size.md', DISK, '专业版最大磁盘为 60 TB，新建时默认 100 GB。'),
+        ]:
+            with self.subTest(new=new):
+                self.project.replace(name, old, new)
+                self.assertEqual(self.project.check()[0], 0)
+                self.project.replace(name, new, old)
+
+    def test_similar_changes_that_matter_still_block(self):
+        for name, old, new in [
+            ('docs/pricing.md', '7 天', '8 日'),
+            ('docs/pricing.md', '99 元', '¥89'),
+            ('docs/pricing.md', '99 元', '$99'),
+            ('docs/database-size.md', DISK, '专业版最大磁盘为 60 TB 左右。'),
+            ('docs/database-size.md', DISK, '专业版最大磁盘为 50 TB，新建时默认 60 TB。'),
+            ('docs/database-size.md', DISK, '专业版最大磁盘为 60 TB，现调整至 64 TB。'),
+        ]:
+            with self.subTest(new=new):
+                self.project.replace(name, old, new)
+                self.assertEqual(self.project.check()[0], 1)
+                self.project.replace(name, new, old)
+
+
+class Mentions(unittest.TestCase):
+    def claims(self, text):
+        found = mentions.claims(list(documents.visible(text)))
+        return [(c['topic'], c['plan'], c['raw']) for c in found]
+
+    def test_layouts_and_languages(self):
+        for text, expected in [
+            ('| 套餐 | 最大磁盘 |\n| --- | --- |\n| 专业版 | 64 TB |', ('storage', 'pro', '64 TB')),
+            (
+                '<table>\n<tr><th>项目</th><th>专业版</th></tr>\n<tr><td>最大磁盘</td><td>64 TB</td></tr>\n</table>',
+                ('storage', 'pro', '64 TB'),
+            ),
+            ('<Card\n  plan="专业版"\n  storage="64 TB"\n/>', ('storage', 'pro', '64 TB')),
+            ('專業版磁碟上限為 64 TB。', ('storage', 'pro', '64 TB')),
+            ('The Pro plan supports up to 64 TB of disk.', ('storage', 'pro', '64 TB')),
+            ('# 专业版\n\n磁盘空间：70 TB', ('storage', 'pro', '70 TB')),
+            ('专业版权益：\n\n- 磁盘空间 70 TB', ('storage', 'pro', '70 TB')),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.claims(text), [expected])
+
+    def test_each_amount_keeps_its_own_topic(self):
+        self.assertEqual(
+            self.claims('专业版：60 TB 磁盘、250 GB 流量、备份保留 7 天，每月 99 元。'),
+            [
+                ('storage', 'pro', '60 TB'),
+                ('traffic', 'pro', '250 GB'),
+                ('backup', 'pro', '7 天'),
+                ('price', 'pro', '99 元'),
+            ],
+        )
+
+    def test_other_quantities_are_left_alone(self):
+        for text in (
+            '专业版磁盘吞吐为 500 MB/s。',
+            '专业版磁盘每次扩容 10 GB。',
+            '专业版磁盘剩余 5 GB 时会发送告警。',
+            '专业版恢复备份通常需要 30 分钟。',
+            '专业版每 12 小时自动备份一次。',
+            '专业版单次导入文件最大 100 GB。',
+            '2025 年时专业版磁盘上限曾为 40 TB。',
+            '专业版短信费用为每条 0.05 元。',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.claims(text), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

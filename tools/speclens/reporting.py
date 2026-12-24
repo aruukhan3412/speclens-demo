@@ -73,8 +73,8 @@ def explain(row):
 TRIAL = '**试运行模式**：仅提示问题，不阻止合并。'
 
 
-def cell(text):
-    return html.escape(re.sub(r'[`|\r\n]', ' ', str(text))[:200])
+def cell(text, limit=200):
+    return html.escape(re.sub(r'[`|\r\n]', ' ', str(text))[:limit])
 
 
 def progress(x):
@@ -85,7 +85,51 @@ def places(x):
     return '<br>'.join(cell(h['file']) + ' 第 ' + str(h['line']) + ' 行' for h in x['pending']) or '无'
 
 
-def summary(rows, maybe=(), info=None, trial=False):
+def title_of(row):
+    return (row['current'] or row['before'])['scope']
+
+
+def advice(row):
+    """What the author can do next about a rule that stops the merge."""
+    confirm = '在 speclens.json 的 approvals 中添加 {"rule": "' + row['id'] + '", "reason": "原因"}，由负责人审核'
+    if not row['current']:
+        return f'如确需停用该规则，请{confirm}。'
+    guard, ruling = row['prior_rule_on_current'], row.get('policy') or {}
+    if row['status'] == 'context_review':
+        return '请更正附近的说明，或同步更新登记语句、标准值与其他文档。'
+    if ruling.get('blocking') and ruling.get('changed') and not ruling.get('updated') and not ruling.get('pending'):
+        return f'如确需取消关联，请{confirm}。'
+    if ruling.get('pending'):
+        return '请将上表中的数值改为标准值；如标准值本身有变，请同时修改 policies.json 并写明原因。'
+    if ruling.get('blocking'):
+        return '请在 policies.json 的 reason 中写明本次变更原因。'
+    if row['current']['state'] == 'conflict':
+        return '请统一各文档中的数值。'
+    if guard and guard['state'] == 'conflict':
+        return '按原规则读取的数值互相矛盾，请先统一数值，再修改规则。'
+    if guard and guard['state'] != 'match' and row['current']['state'] == 'match':
+        return f'如新表述的含义与原规则一致，请{confirm}。'
+    return f'请恢复原表述；如新表述含义不变，请更新 speclens.json 中对应的 line，并{confirm}。'
+
+
+STYLE = """
+body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}
+section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}
+section.bad{border-color:#c45b31}
+article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}
+div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}
+h2{margin:0 0 8px;font-size:20px}
+.miss{background:#fbe6df}
+.miss b{color:#a63f17}
+summary{cursor:pointer}
+small{color:#47657a}
+"""
+
+
+LIFECYCLE = dict(introduced='本次新增', persistent='此前已存在', observed='当前存在')
+
+
+def summary(rows, maybe=(), info=None, trial=False, guarded=()):
     bad = [r for r in rows if failing(r)]
     lines = [
         '## SpecLens 文档检查',
@@ -111,7 +155,13 @@ def summary(rows, maybe=(), info=None, trial=False):
                 lines.append(f'| {place} | {cell(shown(h))} | {note} |')
         else:
             lines.append('本次变更删除了该规则，请确认是否符合预期。')
-        lines.append('')
+        lines += ['', '**处理方法**：' + cell(advice(row), 400), '']
+    if guarded:
+        lines += ['### ⚠️ 检查程序或流程有改动（请负责人审核）', ''] + [f'- {cell(x)}' for x in guarded] + ['']
+    accepted = [r for r in rows if r.get('approved')]
+    if accepted:
+        lines += ['### ⚠️ 已确认的例外（请负责人审核）', '', '| 规则 | 变更 | 原因 |', '|---|---|---|']
+        lines += [f'| {cell(title_of(r))} | {LABELS[r["status"]]} | {cell(r["approved"])} |' for r in accepted] + ['']
     ruled = [r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
     if ruled:
         lines += [
@@ -137,13 +187,13 @@ def summary(rows, maybe=(), info=None, trial=False):
         lines += [
             '### ⚠️ 待确认项（不影响检查结果）',
             '',
-            '| 新增语句 | 当前数值 | 其他文档中的数值 | 疑似相关规则 |',
-            '|---|---|---|---|',
+            '| 位置 | 出现时间 | 此处数值 | 应为 | 疑似相关规则 |',
+            '|---|---|---|---|---|',
         ]
         lines += [
-            f'| {cell(h["file"])} 第 {h["line"]} 行 | {cell(h["raw"])} | {cell(h["expected"])} | {cell(h["rule"])} |'
+            f'| {cell(h["file"])} 第 {h["line"]} 行 | {LIFECYCLE[h["lifecycle"]]} | {cell(h["raw"])} | {cell(h["expected"])} | {cell(h["rule"])} |'
             for h in maybe
-        ] + ['']
+        ] + ['', '确认无关的语句可登记到 speclens.json 的 ignore 中，否则每次检查都会列出。', '']
     less = [(r, h) for r in rows if r not in bad for h in r.get('lost', ())]
     if less:
         lines += ['### ⚠️ 检查范围减少（请确认是否符合预期）', '', '| 规则 | 不再检查的位置 | 原数值 |', '|---|---|---|']
@@ -187,7 +237,7 @@ def summary(rows, maybe=(), info=None, trial=False):
     if good:
         lines += (
             ['<details><summary>已通过的规则</summary>', '']
-            + [f'- {cell(r["current"]["scope"])}：{LABELS[r["status"]]}' for r in good]
+            + [f'- {cell(title_of(r))}：{LABELS[r["status"]]}' for r in good]
             + ['', '</details>', '']
         )
     if info:
@@ -234,15 +284,20 @@ def marks(rows, maybe=()):
         for h in () if failing(row) else row.get('rewritten', ()):
             if PATH.fullmatch(h['file']):
                 yield f'::warning file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：表述已调整，请确认含义")}::{esc("原句：" + h["old"] + "；现句：" + h["new"])}'
+    for row in rows:
+        if row.get('approved'):
+            yield f'::warning file=speclens.json,line=1,title={prop("SpecLens：已确认的例外，请负责人审核")}::{esc(title_of(row) + "：" + row["approved"])}'
     for h in maybe:
         if PATH.fullmatch(h['file']):
-            yield f'::warning file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：疑似与“" + h["rule"] + "”相关")}::{esc("此处为 " + h["raw"] + "，其他文档中为 " + h["expected"] + "。如指同一项规则，请统一数值")}'
+            yield f'::{"notice" if h["lifecycle"] == "persistent" else "warning"} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：疑似与“" + h["rule"] + "”相关")}::{esc("此处为 " + h["raw"] + "，其他文档中为 " + h["expected"] + "。如指同一项规则，请统一数值")}'
 
 
 def report(rows, maybe=(), info=(), trial=False):
     e = lambda v: html.escape(str(v))
     parts = [
-        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}section.bad{border-color:#c45b31}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}h2{margin:0 0 8px;font-size:20px}.miss{background:#fbe6df}.miss b{color:#a63f17}summary{cursor:pointer}small{color:#47657a}</style><h1>SpecLens 文档检查</h1>'
+        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>'
+        + STYLE
+        + '</style><h1>SpecLens 文档检查</h1>'
     ]
     parts.append(
         f'<p>共 {len(rows)} 条规则，{sum(map(failing, rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'
@@ -341,7 +396,7 @@ def report(rows, maybe=(), info=(), trial=False):
     if maybe:
         parts.append('<section style="border-color:#d99a00"><h2>待确认项（不影响检查结果）</h2><article>')
         parts += [
-            f'<div><small>{e(h["file"])} 第 {e(h["line"])} 行 · <b>疑似相关：{e(h["rule"])}</b></small><br>{e(h["excerpt"])}<br>当前数值 {e(h["raw"])}，其他文档中为 {e(h["expected"])}</div>'
+            f'<div><small>{e(h["file"])} 第 {e(h["line"])} 行 · <b>疑似相关：{e(h["rule"])} · {LIFECYCLE[h["lifecycle"]]}</b></small><br>{e(h["excerpt"])}<br>当前数值 {e(h["raw"])}，其他文档中为 {e(h["expected"])}</div>'
             for h in maybe
         ]
         parts.append('</article></section>')

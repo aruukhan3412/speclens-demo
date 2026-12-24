@@ -1,6 +1,7 @@
 """Read Markdown pages and split them into the lines a reader can see."""
 
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from audit import FACTORS, WORDS
@@ -62,6 +63,7 @@ WIDE = {
 }
 
 
+@lru_cache(maxsize=200000)
 def clean(s):
     return ' '.join(s.translate(WIDE).split())
 
@@ -151,6 +153,7 @@ def pin(root, name, n, raw):
     return n
 
 
+@lru_cache(maxsize=200000)
 def core(t):
     """Drop list, quote, heading and bold markers and the closing full stop. Struck-out text stays marked."""
     t = re.sub(r'\*+(?=\S)|(?<=\S)\*+|__|`', '', t)
