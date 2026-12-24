@@ -159,6 +159,50 @@ class Release(unittest.TestCase):
         self.approve('rule-4')
         self.assertEqual(self.project.check()[0], 0)
 
+    def rebind(self, value, reason):
+        """Point the price rule at another approved value."""
+        table = json.loads(json.dumps(TABLE))
+        table['policies'].append(dict(id='other', name='新价格', value=value, unit='元', reason=reason))
+        self.project.write('policies.json', json.dumps(table))
+        self.project.config(lambda d: next(r for r in d['rules'] if r['id'] == 'rule-6').update(policy='other'))
+
+    def test_moving_to_another_approved_value(self):
+        self.rebind(99, '首次登记')
+        self.assertEqual(self.project.check()[0], 1)
+        self.approve('rule-6')
+        self.assertEqual(self.project.check()[0], 0)
+
+    def test_moving_to_a_different_approved_value(self):
+        self.project.replace('docs/pricing.md', '99 元', '129 元')
+        self.rebind(129, '首次登记')
+        self.approve('rule-6')
+        self.assertEqual(self.project.check()[0], 1)  # the reason was only copied
+        self.rebind(129, '2027 年调价')
+        self.assertEqual(self.project.check()[0], 0)
+
+    def test_moving_to_an_approved_value_the_page_does_not_give(self):
+        self.rebind(129, '2027 年调价')
+        self.approve('rule-6')
+        self.assertEqual(self.project.check()[0], 1)
+
+    def test_rule_with_a_new_id_keeps_its_history(self):
+        def rename(d):
+            rule = next(r for r in d['rules'] if r['id'] == 'rule-1')
+            rule.update(id='disk', replaces='rule-1')
+
+        self.project.config(rename)
+        code, _, rows = self.project.check()
+        self.assertEqual((code, rows['disk']['before']['state']), (0, 'match'))
+        self.assertNotIn('rule-1', rows)
+        self.project.replace('docs/database-size.md', '60 TB', '64 TB')
+        code, _, rows = self.project.check()
+        self.assertEqual((code, rows['disk']['status']), (1, 'contract_changed'))
+
+    def test_repaired_conflict_is_named(self):
+        wrong = (FIXTURE / 'docs/database-size.md').read_text(encoding='utf8').replace('60 TB', '64 TB')
+        (self.project.sides[0] / 'docs/database-size.md').write_text(wrong, encoding='utf8')
+        self.assertEqual(self.project.check()[2]['rule-1']['status'], 'aligned')
+
     def test_confirmations_are_validated(self):
         for bad in ([dict(rule='rule-1')], [dict(rule='rule-1', reason=' ')], 'rule-1', [dict(rule=1, reason='x')]):
             with self.subTest(bad=bad):

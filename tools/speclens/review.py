@@ -9,10 +9,10 @@ from pathlib import Path
 import doc_context
 import mentions
 import policy
-from audit import FACTORS, MONEY, WORDS, fingerprint
 from contracts import contracts, policies, settings, templates, unit_of
-from documents import DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
+from documents import CODE, DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
 from facts import check, value_key, with_columns
+from units import CURRENCIES, FACTORS, WORDS, fingerprint, money, multiplier
 from wording import (
     BASIS,
     CHANGE,
@@ -90,8 +90,8 @@ def newcomers(rule, result, name, fresh, heads=None):
         top = None
         b = cells_of(piece)
         for s in rule['sources']:
-            if s.get('values') is not None:
-                continue
+            if s.get('values') is not None or s.get('after') and s['file'] == name:
+                continue  # with `after`, the same wording elsewhere on the page is about something else
             for line in templates(s):
                 a = cells_of(line)
                 if bool(a) != bool(b):
@@ -170,30 +170,36 @@ def newcomers(rule, result, name, fresh, heads=None):
     return out
 
 
-CURRENCY = '|'.join(sorted(map(re.escape, MONEY), key=len, reverse=True))
-MONEY_AFTER = re.compile(r'\s*(' + CURRENCY + r')(?![A-Za-z])', re.I)
-MONEY_BEFORE = re.compile(r'(?<![A-Za-z])(' + CURRENCY + r')\s*$', re.I)
+def prose_lines(root, name):
+    """Notes and headings explain a sentence in a document. Neighbouring lines of code do not."""
+    return [] if Path(name).suffix.lower() in CODE else visible(read(root, name))
 
 
 def context_amount(text, match, hit):
     """'equivalent', 'different', 'currency' or None when unrelated. Exchange rates are never applied."""
-    before, after = text[: match.start()], text[match.end() :]
+    after = text[match.end() :]
     amount = Decimal(match[0].replace(',', ''))
-    if hit['unit'] in MONEY:
-        money = MONEY_AFTER.match(after) or MONEY_BEFORE.search(before)
-        if not money:
+    cash = money(text, *match.span())
+    if hit['unit'] in CURRENCIES.values():
+        if not cash:
             return None
-        (currency, scale), (base, multiplier) = MONEY[money[1].upper()], MONEY[hit['unit']]
-        if currency != base:
+        if cash[0] != hit['unit']:
             return 'currency'
-        same = amount * scale == value_key(hit) * multiplier
-    else:
+        amount *= cash[1]
+    elif hit['unit'] in {base for base, _ in FACTORS.values()}:
         unit = UNIT_WORD.match(after)
-        factor = FACTORS.get(WORDS.get(unit[1], unit[1])) if unit else None
-        if not factor or factor[0] != hit['unit']:
+        base, scale = FACTORS[WORDS.get(unit[1], unit[1])] if unit else (None, 1)
+        if base != hit['unit']:
             return None
-        same = amount * factor[1] == value_key(hit)
-    return 'equivalent' if same else 'different'
+        amount *= scale
+    else:
+        # A count is about the same thing only when the same word follows it.
+        scale, word = multiplier(after)
+        noun = words_of(hit.get('noun', ''))[:1]
+        if cash or not noun or noun[0] not in words_of(after[len(word) :][:20])[:2]:
+            return None
+        amount *= scale
+    return 'equivalent' if amount == value_key(hit) else 'different'
 
 
 def context_changes(prev, cur, page, strict):
@@ -234,6 +240,9 @@ def context_changes(prev, cur, page, strict):
                         break
                     equivalent = True
             expired = not note['removed'] and bool(doc_context.expired(text))
+            others = {x[2] for x in mentions.amounts(text) if not re.match(r'(?:19|20)\d\d 年', x[3])}  # not a date
+            if others and hit['unit'] not in others and not (correction or expired):
+                continue  # seconds next to a rule about seats
             if (
                 equivalent
                 and not correction
@@ -363,7 +372,7 @@ def compare(root, base=None):
     def page(candidate, name):
         key = candidate, name
         if key not in pages:
-            pages[key] = doc_context.Page(visible(read(root if candidate else base, name)))
+            pages[key] = doc_context.Page(prose_lines(root if candidate else base, name))
         return pages[key]
 
     claimed = set()
@@ -472,8 +481,16 @@ SKIP_DIRS = {'node_modules', 'vendor', 'dist', 'build', 'tests', 'test', 'report
 
 def doc_files(root, rules, scan):
     """Pages to look through: every folder that holds a registered page, plus the patterns in `scan`."""
-    tops = {Path(s['file']).parts[0] for r in rules.values() for s in r['sources']}
-    found = {x for top in tops for x in ([root / top] if (root / top).is_file() else (root / top).rglob('*'))}
+    tops = {
+        Path(s['file']).parts[0] for r in rules.values() for s in r['sources'] if Path(s['file']).suffix.lower() in DOCS
+    }
+    found = set()
+    for top in tops:
+        if (root / top).is_file():
+            found.add(root / top)
+        for folder, folders, names in os.walk(root / top):
+            folders[:] = [d for d in folders if not d.startswith('.') and d != 'node_modules']
+            found.update(Path(folder, n) for n in names)
     found |= {x for pattern in scan for x in root.glob(pattern)}
     return sorted(x for x in found if x.is_file())
 
@@ -494,7 +511,7 @@ def expected_value(row, rule, table):
     good = [h for h in row['current']['evidence'] if 'value' in h and h.get('unit') != 'enum']
     if row['current']['state'] != 'match' or len(good) < 2:
         return None
-    return Decimal(good[0]['value']) * (10000 if good[0]['unit'] == '万元' else 1), good[0]['raw']
+    return Decimal(good[0]['value']), good[0]['raw']
 
 
 def hints(root, base, rows, rules, skipped=None):

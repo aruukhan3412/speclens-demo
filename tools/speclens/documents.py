@@ -5,12 +5,22 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from audit import FACTORS, WORDS
+from units import FACTORS, WORDS
 
 PATH = re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
 
 
 DOCS = ('.md', '.mdx', '.txt')
+# Read line by line, and only where a rule names the file. They are never searched for other statements.
+CODE = {
+    **dict.fromkeys(
+        ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro'), ('//', '/*', '{/*', '<!--')
+    ),
+    **dict.fromkeys(('.html', '.htm'), ('<!--',)),
+    **dict.fromkeys(('.yml', '.yaml', '.toml'), ('#',)),
+    **dict.fromkeys(('.json', '.rst', '.adoc'), ()),
+}
+CLOSING = {'/*': '*/', '{/*': '*/}', '<!--': '-->'}
 
 
 NUMBER = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
@@ -29,8 +39,8 @@ def relative_path(relative):
     path = Path(relative)
     if path.as_posix() != relative:
         raise ValueError('Write the path in its plain form: ' + path.as_posix())
-    if path.is_absolute() or '..' in path.parts or path.suffix.lower() not in ('.md', '.mdx', '.txt', '.json'):
-        raise ValueError('Use relative MD, MDX, TXT or JSON files: ' + relative)
+    if path.is_absolute() or '..' in path.parts or path.suffix.lower() not in {*DOCS, *CODE}:
+        raise ValueError('Unsupported file type or path: ' + relative + '. Supported: ' + ' '.join((*DOCS, *CODE)))
     return path
 
 
@@ -138,6 +148,36 @@ def visible(text):
             fence = m[0]
         elif kept:
             yield n, kept
+
+
+def code_lines(text, comments):
+    """Lines of a source file without its comments. A comment inside a line stays part of that line."""
+    closing = ''
+    for n, line in enumerate(text.splitlines(), 1):
+        t = clean(line)
+        if closing:
+            _, found, t = t.partition(closing)
+            if not found:
+                continue
+            closing, t = '', t.strip()
+        start = next((c for c in sorted(comments, key=len, reverse=True) if t.startswith(c)), None)
+        if start in CLOSING:
+            rest = t[len(start) :]
+            if CLOSING[start] in rest:
+                t = rest.partition(CLOSING[start])[2].strip()
+            else:
+                closing = CLOSING[start]
+                continue
+        elif start:
+            continue
+        if t:
+            yield n, t
+
+
+def page_lines(root, name):
+    """(line number, text) of everything a registered page states."""
+    suffix = Path(name).suffix.lower()
+    return list(code_lines(read(root, name), CODE[suffix]) if suffix in CODE else visible(read(root, name)))
 
 
 def paragraphs(lines):
