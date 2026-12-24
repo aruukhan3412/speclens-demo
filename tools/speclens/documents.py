@@ -1,6 +1,7 @@
 """Read Markdown pages and split them into the lines a reader can see."""
 
 import html
+import json
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -18,7 +19,7 @@ CODE = {
     ),
     **dict.fromkeys(('.html', '.htm'), ('<!--',)),
     **dict.fromkeys(('.yml', '.yaml', '.toml'), ('#',)),
-    **dict.fromkeys(('.json', '.rst', '.adoc'), ()),
+    **dict.fromkeys(('.json', '.rst', '.adoc', '.svg'), ()),
 }
 CLOSING = {'/*': '*/', '{/*': '*/}', '<!--': '-->'}
 
@@ -31,6 +32,45 @@ UNIT_WORD = re.compile(r'\s*(' + '|'.join(sorted({*FACTORS, *WORDS}, key=len, re
 
 class Unreadable(ValueError):
     """A registered page exists but cannot be read, so nothing may be said about it."""
+
+
+VARIABLE = re.compile(r'\{\{?\s*([A-Za-z_]\w*)((?:\.\w+|\[["\']?\w+["\']?\])+)\s*\}?\}')
+
+
+def variables(root):
+    """JSON files that documents quote from, as named under `variables` in speclens.json."""
+    path = root / 'speclens.json'
+    if not path.is_file() or path.is_symlink() or path.stat().st_size > 2000000:
+        return {}
+    text = path.read_text(encoding='utf-8-sig')
+    names = json.loads(text).get('variables', {}) if '"variables"' in text else {}
+    if not isinstance(names, dict) or any(not isinstance(v, str) or not v.endswith('.json') for v in names.values()):
+        raise ValueError('variables must map a name to a relative JSON file')
+    out = {}
+    for name, file in names.items():
+        try:
+            out[name] = json.loads(read(root, file))
+        except json.JSONDecodeError as err:
+            raise ValueError(f'variables.{name}: {file}: {err}') from None
+    return out
+
+
+def expand(text, values):
+    """Write the value of {limits.pro.disk} where the page quotes it. An unknown name stays as it is."""
+
+    def value(m):
+        at = values.get(m[1])
+        for part in re.findall(r'\w+', m[2]):
+            if isinstance(at, dict) and part in at:
+                at = at[part]
+            elif isinstance(at, list) and part.isdigit() and int(part) < len(at):
+                at = at[int(part)]
+            else:
+                return m[0]
+        plain = isinstance(at, (str, int, float)) and not isinstance(at, bool) and len(str(at)) <= 200
+        return ' '.join(str(at).split()) if plain else m[0]
+
+    return VARIABLE.sub(value, text)
 
 
 def relative_path(relative):
@@ -56,9 +96,12 @@ def read(root, relative):
     if p.stat().st_size > 2000000:
         raise Unreadable(f'{relative} 超过 2 MB，无法检查')
     try:
-        return p.read_text(encoding='utf-8-sig')
+        text = p.read_text(encoding='utf-8-sig')
     except UnicodeDecodeError:
         raise Unreadable(f'{relative} 不是 UTF-8 编码，无法读取') from None
+    if path.suffix.lower() in DOCS and '{' in text and (values := variables(root)):
+        text = expand(text, values)
+    return text
 
 
 def unique(pairs):
