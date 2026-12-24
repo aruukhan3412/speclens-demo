@@ -73,6 +73,8 @@ class Policy(unittest.TestCase):
         got, _, files = run(everywhere('80 TB')[:2])
         self.assertEqual(got, 'block')
         self.assertEqual(files['report.md'].count('**与标准值不符**'), 2)
+        self.assertIn('与标准值一致', files['report.md'])
+        self.assertNotIn('遗漏更新', files['report.md'])
 
     def test_approved_change(self):
         new = table(value=80, reason='专业版扩容')
@@ -146,7 +148,7 @@ class Trial(unittest.TestCase):
     def test_a_change_cannot_switch_off_its_own_check(self):
         self.assertEqual(run(everywhere('80 TB'), mode='trial')[0], 'block')
         self.assertEqual(run(everywhere('80 TB'), old_mode='trial')[0], 'block')
-        self.assertEqual(run(mode='trial')[0], 'pass')
+        self.assertEqual(run(mode='trial')[0], 'warn')  # 改动模式须提示负责人
 
     def test_input_errors_are_still_errors(self):
         self.assertEqual(run(raw='{', mode='trial', old_mode='trial')[0], 'input')
