@@ -1,0 +1,43 @@
+name: AI 提醒
+# Hints only. Do not make this a required check: "consistency" decides about merging.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['docs/**']
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: ai-hint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hint:
+    # Pull requests from forks never receive the key.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Read candidate documents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Read base revision and program
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Ask for hints
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          SPECLENS_AI_MODEL: ${{ vars.SPECLENS_AI_MODEL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # The program comes from the base revision. The pull request only supplies documents.
+          if [[ ! -f base/tools/ai_hint/ai_hint.py ]]; then
+            echo "AI 提醒合并到主分支后才会开始运行。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 -I -B base/tools/ai_hint/ai_hint.py --root candidate --base base
