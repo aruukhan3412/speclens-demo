@@ -1506,5 +1506,460 @@
     "超出后按量计费，详见[价格](pricing.md)。"
    ]
   ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "更新说明",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n【更新】现可申请到 100 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "不再是",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n上面写的不准确，目前应按 48 TB 执行。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "有例外",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n香港节点最高只有 20 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "旧客户",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n2024 年前签约的客户按 150 GB 计算。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "以公告为准",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n该额度已作废，以最新公告为准。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "缩水",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n从本周开始只保留 72 小时。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "功能取消",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n该功能已经停用。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "同行但书",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。不过周末的备份只留 24 小时。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "减半",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n春节期间流量额度减半。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "英文注",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\nCorrection: the maximum is 48 TB."
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "列表更正",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n- 注意：实际上限 48 TB"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "翻倍",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n十二月起容量翻倍。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "编辑注",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n编者注：此处应是 48 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "括号",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。（更正：200 GB）"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "bad",
+  "name": "价格页备注",
+  "edits": [
+   [
+    "replace",
+    "docs/pricing.md",
+    "| 备份保留 | 不提供 | 7 天 |",
+    "| 备份保留 | 不提供 | 7 天 |\n\n备注：备份保留实际为 3 天。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "例子",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n比如一个 4K 视频库大约占 5 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "如何看用量",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n在控制台可以看到已用空间，例如 12 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "扩容步长",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n磁盘每次自动增加 1 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "联系",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n需要更大空间时，请提前 3 天联系我们。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "相同值",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n也就是说，最多 60000 GB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "计费示例",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n如果用了 300 GB，超出的 50 GB 会另外收费。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "速度",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n峰值速度为 10 GB/s。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "备份时间",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n每次备份约需 2 小时。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "备份频率",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n每 24 小时备份一次。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "恢复时间",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n恢复一般在 1 小时内完成。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "历史",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n2023 年时这一上限是 30 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "链接失效",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n旧的文档链接已失效。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "活动",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n双十二活动已下线。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "企业版",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n企业版最高 500 TB。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "重置",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n流量在每月 1 日重置。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "告警",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n磁盘低于 5 TB 时会发邮件。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "无关更正",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费。",
+    "超出后按量计费。\n\n更正：客服电话为 400-123-4567。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "没有变化",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n该上限没有调整。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "团队版",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时。",
+    "备份保留 168 小时。\n\n团队版的备份保留 30 天。"
+   ]
+  ]
+ },
+ {
+  "round": 6,
+  "label": "good",
+  "name": "单文件",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n单个文件不能超过 5 TB。"
+   ]
+  ]
  }
 ]
