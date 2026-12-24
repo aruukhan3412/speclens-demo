@@ -238,12 +238,12 @@ python -B tools/speclens/draft.py skills/speclens/example.json --out speclens.dr
 
 **启用**：在仓库 Settings → Secrets and variables → Actions 中新建名为 `DEEPSEEK_API_KEY` 的 Secret。没有设置时自动跳过。默认模型为 `deepseek-flash`，可用同一页面的变量 `SPECLENS_AI_MODEL` 更换。
 
-- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 5 条。
+- AI 引用的每句原文都由程序在文档中核对，找不到的不列出；每条至少需要两处原文，最多列出 10 条，超出时注明数量。
 - 引用真实不代表结论正确，仍需人工确认。
 - 余额不足、网络异常或回答不完整时，只说明原因，不影响合并。请勿将此检查设为必需。
 - 文档、标准值与改动内容会发送给 DeepSeek。内部文档请先取得许可。
 - 来自复刻仓库的合并请求不会运行，也接触不到密钥。拥有写入权限的成员可以修改工作流并读取密钥，请只授权可信的人。
-- 测试使用模拟回答，未测量真实文档中的发现率。下文“与大模型的对照”使用的是 Claude Sonnet，结果不能直接用于 DeepSeek。
+- 测试：76 道题各运行三次，114 次矛盾全部找到，114 次正常内容中误报 10 次（8.8%）。题目由 AI 编写、文档较短，不代表真实环境中的准确率，见[测试说明](benchmark/ai_hint/README.md)。
 
 ## 演示场景
 

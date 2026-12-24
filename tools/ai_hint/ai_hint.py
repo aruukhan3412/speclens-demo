@@ -18,7 +18,10 @@ from pathlib import Path
 MARK = '<!-- speclens-ai-hint -->'
 MODEL = 'deepseek-flash'
 MAX_CHARS = 120_000
-MAX_HINTS = 5
+# The model does not know which sentences the rules cover, so it may name many of those first.
+# It gets room for them, and the limit on what readers see applies after they are removed.
+MAX_ASKED = 30
+MAX_HINTS = 10
 SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒，不做决定。
 
 只报告同时满足以下条件的问题：
@@ -111,7 +114,7 @@ def question(docs, base, sent, policies):
             old, new = base.get(name, '').splitlines(), docs.get(name, '').splitlines()
             changes += difflib.unified_diff(old, new, name, name, lineterm='', n=1)
     parts.append('<本次改动>\n' + '\n'.join(changes)[:MAX_CHARS] + '\n</本次改动>')
-    parts.append('请找出上面文档之间的矛盾，优先看与本次改动有关的内容，最多 %d 处。' % MAX_HINTS)
+    parts.append('请找出上面文档之间的矛盾，优先看与本次改动有关的内容，列出全部，最多 %d 处。' % MAX_ASKED)
     return '\n\n'.join(parts)
 
 
@@ -211,7 +214,7 @@ def verify(hints, docs, base, known):
         new = any(flat(q) not in flat(base.get(f, '')) for (f, _), q in places.items())
         kept.append(dict(hint, places=places, new=new))
     kept.sort(key=lambda h: not h['new'])
-    return kept[:MAX_HINTS], dropped
+    return kept, dropped
 
 
 def plain(text):
@@ -229,7 +232,7 @@ def render(hints, dropped, left, model):
     out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
     if not hints:
         out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
-    for n, h in enumerate(hints, 1):
+    for n, h in enumerate(hints[:MAX_HINTS], 1):
         out.append(f'**{n}. {plain(h["problem"])}**（{"本次改动带来" if h["new"] else "原来就有"}）')
         out.append('')
         out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in h['places'].items()]
@@ -237,6 +240,8 @@ def render(hints, dropped, left, model):
     notes = [f'模型：{plain(model)}。引用的原文已由程序核对，结论由 AI 给出，可能有误，请人工确认。']
     if dropped:
         notes.append(f'另有 {dropped} 条因原文对不上、证据不足或已由规则检查而没有列出。')
+    if len(hints) > MAX_HINTS:
+        notes.append(f'还有 {len(hints) - MAX_HINTS} 处没有列出，请先处理以上内容。')
     if left:
         notes.append(f'文档较多，有 {len(left)} 份没有交给 AI。')
     out += ['', '<sub>' + ''.join(notes) + '</sub>']
