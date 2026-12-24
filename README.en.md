@@ -22,10 +22,23 @@ Use the per-rule blocking flag in report.json for automation. The current state 
 
 ## Connect a project
 
-1. Copy the entire tools/speclens directory and the SpecLens workflow under .github/workflows. Create speclens.json at the repository root using the example as a starting point.
-2. Register at least two distinct source files per rule. Use `{value}` for the target, `{_}` for another number, and a column name for a table. Review units and applicability with a product owner.
-3. Install the checker and rules on the base branch first. Pull requests use the base checker. Run the separate test suite when editing the checker itself.
-4. Try an incomplete update, a synchronized update and a harmless rewrite. Configure the actual status check as required in the target branch rules if it should prevent merges.
+1. Create speclens.json at the repository root using the example as a starting point. Register at least two distinct source files per rule. Use `{value}` for the target, `{_}` for another number, and a column name for a table. Name the measure and the plan in `scope`, because the full scan relies on it. Review units and applicability with a product owner.
+2. Add a workflow that checks out the candidate and the base revision, then runs `uses: aruukhan3412/speclens-demo@FULL_COMMIT_SHA` with `root` and `base`. The [Chinese README](README.md) has a complete example. Copying tools/speclens and the workflow into your repository also works.
+3. Start with `"mode": "trial"`. Try an incomplete update, a synchronized update and a harmless rewrite.
+4. Require the status check in the target branch rules if it should prevent merges.
+
+**Protect the configuration.** A pull request runs its own copy of the workflow file, so its author can edit the workflow and make the check pass. The checker cannot prevent that. Assign owners with [CODEOWNERS](.github/CODEOWNERS), then turn on "Require review from Code Owners" and disallow bypassing.
+
+## Full scan, exceptions and ignored lines
+
+Every run reads all documents in the folders that hold registered pages. It looks at prose, tables, HTML tables and MDX attributes in English and Chinese, and hints at amounts that differ from the rule. A contradiction stays in the report after it is merged, until it is corrected or ignored. Add other folders with `"scan": ["blog/**/*.md"]`. Pages outside the scan are listed in the report.
+
+~~~json
+"approvals": [{"rule": "rule-1", "reason": "Adds an example; the limit is unchanged"}],
+"ignore": [{"file": "docs/history.md", "text": "The Pro disk limit is 40 TB.", "reason": "Old version"}]
+~~~
+
+An approval lets one change retire a rule, unlink it from an approved value, or reword a registered sentence. It covers only the change that adds it, and never lets a wrong or conflicting number through. An ignored line stops being ignored when its text changes.
 
 Standard mode flags changed scope for review and can block conflicting corrections or expired terms. Strict mode also blocks detected context changes and coverage loss. Set the top-level mode to `strict` to enable it. Neither mode verifies the live product.
 

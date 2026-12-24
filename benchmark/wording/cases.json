@@ -1,0 +1,1055 @@
+[
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "FAQ问答体",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n**问：专业版磁盘能用多大？**\n\n答：专业版磁盘最多开到 50 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "对比句",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n免费版只有 2 GB 磁盘，而专业版的磁盘能到 80 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "英文FAQ",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nHow much bandwidth do I get on Pro? The Pro plan includes 300 GB of bandwidth each month.\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "英文备份",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nBackups on the Pro plan are kept for 14 days.\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "英文表格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n| Plan | Storage | Traffic |\n| --- | --- | --- |\n| Free | 2 GB | 5 GB |\n| Pro | 60 TB | 500 GB |\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "英文价格$无关币种但写错¥",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nThe Pro plan is ¥199/month.\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "繁体价格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n專業版每月價格為 109 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "促销页价格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版定价 119 元每月，支持随时取消。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "换单位",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版磁盘容量上限 65536 GB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "列表体",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版权益：\n\n- 磁盘空间 70 TB\n- 每月流量 250 GB\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "标题带套餐",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 专业版\n\n磁盘空间：70 TB\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "免费版流量",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n免费版用户每个月有 10 GB 流量可用。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "免费版磁盘英文",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nFree plan disk is limited to 5 GB.\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "MDX卡片",
+  "edits": [
+   [
+    "write",
+    "docs/n.mdx",
+    "",
+    "<PricingCard\n  plan=\"专业版\"\n  price=\"¥109/月\"\n  storage=\"60 TB\"\n/>\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "MDX花括号",
+  "edits": [
+   [
+    "write",
+    "docs/n.mdx",
+    "",
+    "<PlanRow title=\"Pro\" traffic={\"200 GB\"} />\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "备份半年",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版备份可以保留六个月。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "没有单位空格的大数",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版流量每月1TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "bad",
+  "name": "仅套餐后置",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n磁盘上限 64 TB（专业版）。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "备份频率",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版每 12 小时自动备份一次。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "恢复耗时",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版恢复备份通常需要 30 分钟。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "备份窗口",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版的备份在凌晨进行，过程约 2 小时。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "企业版磁盘",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n企业版磁盘最高 500 TB，专业版请看价格页。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "两套餐一句 正确",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n免费版磁盘为 2 GB，专业版磁盘为 60 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "磁盘性能",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版磁盘吞吐为 500 MB/s。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "扩容步长",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版磁盘每次扩容 10 GB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "告警阈值",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版磁盘剩余 5 GB 时会发送告警。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "日志大小",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版日志存储 30 天，超过后自动清理。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "年价",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版按年付费为 999 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "超额单价",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版流量超出后每 GB 收取 0.5 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "短信价格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版短信费用为每条 0.05 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "充值赠送",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版充值 500 元赠送 50 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "历史",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n2025 年时专业版磁盘上限曾为 40 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "迁移示例",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n假设你的专业版磁盘用了 20 TB，迁移需要 3 小时。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "教程步骤",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n在专业版项目中新建一块 100 GB 的磁盘。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "连接数",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版最多支持 500 个连接。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "正确英文",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nThe Pro plan includes 250 GB of traffic per month and up to 60 TB of disk.\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "正确繁体",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n專業版磁碟上限為 60 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "正确 ¥99",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版 ¥99/月。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "正确 7 日",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版备份保留 7 日。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "正确转置表",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n| 套餐 | 最大磁盘 | 价格 |\n| --- | --- | --- |\n| 免费版 | 2 GB | 0 元 |\n| 专业版 | 60 TB | 99 元 |\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "日均流量",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n大多数专业版客户平均每天产生 3 GB 流量。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "单表限制",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版单表存储上限为 10 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "等价改写 价格",
+  "edits": [
+   [
+    "replace",
+    "docs/pricing.md",
+    "99 元",
+    "¥99"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "等价改写 流量",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "包含 250 GB 流量",
+    "提供 250GB 流量"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "等价 0.25TB",
+  "edits": [
+   [
+    "replace",
+    "docs/pricing.md",
+    "250 GB",
+    "0.25 TB"
+   ]
+  ]
+ },
+ {
+  "round": 2,
+  "label": "good",
+  "name": "句后举例",
+  "edits": [
+   [
+    "replace",
+    "docs/faq.md",
+    "超出后按量计费",
+    "超出后按量计费，约够 5 万次访问"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "视频文案",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n升级到专业版，磁盘一下子扩到 100 TB！\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "定义列表",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n**专业版**：磁盘 80 TB，流量 250 GB，备份 7 天\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "英文缩写",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nPro: 80 TB disk, 250 GB traffic\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "中英混写",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nPro 套餐的 storage 上限是 80 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "问句答否",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版流量不够用？别担心，每月有整整 1 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "价格范围外币名",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版每个月收费 88 块钱。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "价格 起",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版月费低至 79 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "保留天数在前",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n30 天备份保留，专业版独享。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "表格三列",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n| 功能 | 说明 |\n| --- | --- |\n| 专业版磁盘 | 最高 80 TB |\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "免费版价格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n免费版每月收取 9 元服务费。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "免费版带宽",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nFree 用户的月带宽额度是 20 GB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "两段指代",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版适合成长中的团队。\n\n它的磁盘上限是 80 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "引用块",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n> 专业版备份保留 14 天\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "英文tier",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nWith the Pro tier, backup retention is 30 days.\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "bad",
+  "name": "西文价格",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nUpgrade to Pro for only ¥59/month.\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "CPU",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版提供 16 GB 内存和 8 核处理器。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "SLA",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版承诺 99.95% 可用性，每月停机不超过 22 分钟。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "退款期",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版支持 7 天无理由退款，费用原路退回。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "发票",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版满 200 元可开发票。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "试用",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版可免费试用 14 天。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "备份大小",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版的备份文件一般比原库小，10 GB 的库大约产生 3 GB 备份。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "迁移带宽",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n从免费版升级到专业版时，1 GB 数据约需 2 分钟。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "团队版",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n团队版每月流量 1 TB，磁盘 100 TB。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "索引",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n在专业版上，100 GB 的表建索引大约要 20 分钟。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "磁盘警戒",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版磁盘使用超过 54 TB 时，建议联系我们。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "流量赠送",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n邀请好友，专业版每人送 10 GB 流量。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "正确 一句三项",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版：60 TB 磁盘、250 GB 流量、备份保留 7 天，每月 99 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "正确 168h",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\nPro backups are retained for 168 hours.\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "账单示例",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n以专业版为例，超出 100 GB 流量时，账单增加 50 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "客户故事",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n升级专业版后，这家公司的存储成本下降了 3000 元。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "备份导出",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n专业版可以下载备份，下载链接 24 小时内有效。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "免费升级",
+  "edits": [
+   [
+    "write",
+    "docs/n.md",
+    "",
+    "# 说明\n\n免费版的 2 GB 磁盘不够用时，可以升级到专业版。\n"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "改写",
+  "edits": [
+   [
+    "replace",
+    "docs/backup.md",
+    "备份保留 168 小时",
+    "备份会保留 168 小时"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "改写2",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB，适合大型项目。"
+   ]
+  ]
+ },
+ {
+  "round": 3,
+  "label": "good",
+  "name": "补一句",
+  "edits": [
+   [
+    "replace",
+    "docs/database-size.md",
+    "专业版最大磁盘为 60 TB。",
+    "专业版最大磁盘为 60 TB。\n\n磁盘用满前，我们会发邮件提醒。"
+   ]
+  ]
+ }
+]
