@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import doc_context  # noqa: F401
+import mentions
 from contracts import TYPES, contracts, known, policies, settings, templates, trial, unit_of, validate  # noqa: F401
 from documents import (  # noqa: F401
     DOCS,
@@ -49,11 +50,13 @@ from reporting import (  # noqa: F401
     cell,
     explain,
     marks,
+    needs_attention,
     places,
     progress,
     report,
     shown,
     summary,
+    verdict,
 )
 from review import (  # noqa: F401
     NEW_LINE,
@@ -68,6 +71,7 @@ from review import (  # noqa: F401
     fresh_approvals,
     guarded_changes,
     hints,
+    loosened,
     newcomers,
     outside,
     rewritten,
@@ -107,7 +111,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -132,6 +136,11 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
         for h in r['history']:
             outcome = '本次未再检出' if h['lifecycle'] == 'cleared' else '缺少可比证据'
             info.append(f'{r["id"]} · {outcome} · 基线 {h["file"]} 第 {h["line"]} 行 · {h["fingerprint"]}')
+    words = mentions.Vocabulary(rules, settings(root)['plans'])
+    if vague := [r['scope'] for r in rules.values() if not words.subject(r)]:
+        info.append(
+            f'仅按相似程度扫描的规则：{"、".join(vague[:10])}。如需识别更多说法，请为规则填写 terms，并在 plans 中登记套餐名'
+        )
     table = policies(root)
     if loose := sorted(set(table) - {r.get('policy') for r in rules.values()}):
         info.append('未关联任何规则的标准值：' + '、'.join(table[k]['name'] for k in loose))
@@ -146,11 +155,11 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
     return info
 
 
-def write_reports(out, rows, maybe, info, quiet, message, details):
+def write_reports(out, rows, maybe, info, quiet, message, details, notices):
     out.mkdir(parents=True)
     dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)
     (out / 'report.md').write_text(message, encoding='utf8')
-    (out / 'report.html').write_text(report(rows, maybe, info, quiet), encoding='utf8')
+    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices), encoding='utf8')
     (out / 'report.json').write_text(dump(rows), encoding='utf8')
     (out / 'coverage.json').write_text(dump(details), encoding='utf8')
 
@@ -177,11 +186,17 @@ def main():
             r['blocking'] = failing(r)
         info = coverage_notes(root, base, rows, rules, skipped, quiet)
         guarded = guarded_changes(root, base) if base else []
-        message = summary(rows, maybe, info, quiet, guarded)
+        weaker = loosened(root, base) if base else []
+        weaker += [f'未能检查 {name}：{why}' for name, why in skipped if why not in ('更新日志', '不支持的格式')]
+        message = summary(rows, maybe, info, quiet, guarded, weaker)
         details = dict(
             version=VERSION,
             compared=bool(base),
+            result=verdict(rows, maybe, [*guarded, *weaker])[0],
+            blocking_rules=[r['id'] for r in rows if failing(r)],
+            warning_rules=[r['id'] for r in rows if not failing(r) and needs_attention(r)],
             guarded_changes=guarded,
+            loosened=weaker,
             enforced=not quiet,
             rules=len(rules),
             files=sorted({s['file'] for r in rules.values() for s in r['sources']}),
@@ -189,7 +204,7 @@ def main():
             skipped=[dict(file=a, reason=b) for a, b in skipped],
             reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
         )
-        write_reports(out, rows, maybe, info, quiet, message, details)
+        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded])
         if args.summary:
             with args.summary.open('a', encoding='utf8') as f:
                 f.write(message)

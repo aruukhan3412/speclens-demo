@@ -206,7 +206,7 @@ class Release(unittest.TestCase):
 
 class Mentions(unittest.TestCase):
     def claims(self, text):
-        found = mentions.claims(list(documents.visible(text)))
+        found = mentions.Vocabulary().claims(list(documents.visible(text)))
         return [(c['topic'], c['plan'], c['raw']) for c in found]
 
     def test_layouts_and_languages(self):

@@ -18,7 +18,7 @@ LIMIT = re.compile(
 )
 PLAN = re.compile(r'[\u3400-\u9fff]{1,6}版|\b(?:free|pro|enterprise|team|paid|starter|business)\b', re.I)
 CORRECTION = re.compile(
-    r'现为|更正|修正|该上限|此上限|本套餐|增至|改为|升至|调至|调整为|降至|实际|'
+    r'现为|目前为|新上限|更新为|上调为|下调为|更正|修正|该上限|此上限|本套餐|增至|改为|升至|调至|调整为|降至|实际|'
     r'\b(?:correction|corrected|raised|increased|reduced|updated|now|this limit)\b',
     re.I,
 )
@@ -83,7 +83,7 @@ EXAMPLE = re.compile(r'^(?:本套餐实际)?(?:示例|举例|例如|example\b|fo
 
 # A number belongs to a particular measure, not just to a physical unit.
 NON_POLICY = re.compile(
-    r'示例|例如|举例|假设|若|如果|请勿|未改为|并非|已使用|已用|用量|使用了|余额|还剩|剩余|可用空间|附赠|赠送|'
+    r'示例|例如|举例|假设|若|如果|请勿|未改为|未更新为|并非|已使用|已用|用量|使用了|余额|还剩|剩余|可用空间|附赠|赠送|'
     r'可存储|个文件|单个文件|未提升|未调整|未增加|'
     r'\b(?:example|hypothetical|used|usage|remaining|suppose|if|not|bonus)\b',
     re.I,
@@ -191,11 +191,7 @@ class Page:
         candidates = []
         if not self.lines[i][1].startswith('|'):
             for part in SENTENCE.split(self.lines[i][1])[1:]:
-                if (
-                    ASSERTION.search(part)
-                    or re.search(r'更正|修正|该上限|此上限|本套餐|\b(?:correction|this limit)\b', part, re.I)
-                    or expired(part)
-                ):
+                if assertion(part) or expired(part):
                     candidates.append(('后文', line, part))
         if start:
             candidates.append(('前文', *self.lines[start - 1]))
@@ -214,8 +210,6 @@ class Page:
                 raw = prefix + ' ' + raw
                 n = first
             candidates.append(('后文', n, raw))
-            if re.search(r'\d\s*(?:[KMGTPE]i?B|小时|天)', raw, re.I) or policy_expiry(raw):
-                break
         for label, n, raw in candidates:
             if raw.startswith(('|', '#', '~~')):
                 continue
@@ -233,6 +227,7 @@ class Page:
                     and not topics(raw)
                     and not SUBJECT.search(raw)
                     and not LIMIT.search(text)
+                    and not (assertion(text) and not self.lines[i][1].startswith('|'))
                 ):
                     continue
                 if claim or policy_expiry(text) or LIMIT.search(text) and intro:

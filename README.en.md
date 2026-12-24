@@ -31,14 +31,14 @@ Use the per-rule blocking flag in report.json for automation. The current state 
 
 ## Full scan, exceptions and ignored lines
 
-Every run reads all documents in the folders that hold registered pages. It looks at prose, tables, HTML tables and MDX attributes in English and Chinese, and hints at amounts that differ from the rule. A contradiction stays in the report after it is merged, until it is corrected or ignored. Add other folders with `"scan": ["blog/**/*.md"]`. Pages outside the scan are listed in the report.
+Every run reads all documents in the folders that hold registered pages. It looks at prose, tables, HTML tables and MDX attributes in English and Chinese, and hints at amounts that differ from the rule. A contradiction stays in the report after it is merged, until it is corrected or ignored. Add other folders with `"scan": ["blog/**/*.md"]`. Pages outside the scan are listed in the report. Storage, traffic, backups and prices are known measures. Teach the scan others with `terms` on a rule, for example `["seat", "member"]`, and add plan names with a top-level `plans` map.
 
 ~~~json
 "approvals": [{"rule": "rule-1", "reason": "Adds an example; the limit is unchanged"}],
 "ignore": [{"file": "docs/history.md", "text": "The Pro disk limit is 40 TB.", "reason": "Old version"}]
 ~~~
 
-An approval lets one change retire a rule, unlink it from an approved value, or reword a registered sentence. It covers only the change that adds it, and never lets a wrong or conflicting number through. An ignored line stops being ignored when its text changes.
+An approval lets one change retire a rule, unlink it from an approved value, or reword a registered sentence. It covers only the change that adds it, and never lets a wrong or conflicting number through. New ignored lines, a smaller scan and a looser mode are announced in the report. An ignored line stops being ignored when its text changes.
 
 Standard mode flags changed scope for review and can block conflicting corrections or expired terms. Strict mode also blocks detected context changes and coverage loss. Set the top-level mode to `strict` to enable it. Neither mode verifies the live product.
 
@@ -47,6 +47,8 @@ Standard mode flags changed scope for review and can block conflicting correctio
 Comparing documents with each other cannot catch a mistake made in all of them at once. An optional `policies.json` records values confirmed by an owner, and a rule links to one with `"policy": "pro-storage"`. The check then fails when documents agree with each other but not with the approved value. Changing an approved value requires a new `reason`, and the report lists the documents that still need an update. The program does not verify that the value is right or that anybody approved it; enforce that with CODEOWNERS and required reviews.
 
 Set the mode to `trial` to receive full reports without blocking merges. The setting takes effect only after it has been merged.
+
+A nearby correction blocks when it gives another amount or another currency. When it names a future date, it is a hint until that day, judged by the local calendar of the machine. Run the check on a schedule if you need to know on the day itself.
 
 ## Evidence and limits
 

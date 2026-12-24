@@ -74,7 +74,8 @@ TRIAL = '**试运行模式**：仅提示问题，不阻止合并。'
 
 
 def cell(text, limit=200):
-    return html.escape(re.sub(r'[`|\r\n]', ' ', str(text))[:limit])
+    # No links or images from document text either.
+    return html.escape(re.sub(r'[`|\r\n]', ' ', str(text))[:limit]).replace('[', '&#91;')
 
 
 def progress(x):
@@ -97,8 +98,8 @@ def advice(row):
     guard, ruling = row['prior_rule_on_current'], row.get('policy') or {}
     if row['status'] == 'context_review':
         return '请更正附近的说明，或同步更新登记语句、标准值与其他文档。'
-    if ruling.get('blocking') and ruling.get('changed') and not ruling.get('updated') and not ruling.get('pending'):
-        return f'如确需取消关联，请{confirm}。'
+    if ruling.get('blocking') and ruling.get('confirmable'):
+        return f'如确需取消或更换关联的标准值，请{confirm}。'
     if ruling.get('pending'):
         return '请将上表中的数值改为标准值；如标准值本身有变，请同时修改 policies.json 并写明原因。'
     if ruling.get('blocking'):
@@ -116,6 +117,7 @@ STYLE = """
 body{font:16px/1.6 system-ui;background:#f3f6fa;color:#132d45;max-width:950px;margin:auto;padding:30px}
 section{border-radius:14px;padding:20px;background:white;margin:20px 0;border-left:6px solid #178171}
 section.bad{border-color:#c45b31}
+section.note{border-color:#d99a00}
 article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}
 div{background:#eff4f6;padding:14px;overflow-wrap:anywhere}
 h2{margin:0 0 8px;font-size:20px}
@@ -129,12 +131,34 @@ small{color:#47657a}
 LIFECYCLE = dict(introduced='本次新增', persistent='此前已存在', observed='当前存在')
 
 
-def summary(rows, maybe=(), info=None, trial=False, guarded=()):
+def needs_attention(row):
+    return bool(
+        row.get('hints')
+        or row.get('context')
+        or row.get('lost')
+        or row.get('rewritten')
+        or row.get('approved')
+        or (row.get('policy') or {}).get('changed')
+        or any(h.get('shift') for h in (row.get('current') or {}).get('evidence', []))
+    )
+
+
+def verdict(rows, maybe=(), extra=()):
+    failed = sum(map(failing, rows))
+    if failed:
+        return 'blocked', f'{failed} 条未通过'
+    if maybe or extra or any(map(needs_attention, rows)):
+        return 'warning', '未发现阻断项，仍有提示需要确认'
+    return 'pass', '已登记规则检查通过'
+
+
+def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=()):
     bad = [r for r in rows if failing(r)]
+    level, title = verdict(rows, maybe, [*guarded, *weaker])
     lines = [
         '## SpecLens 文档检查',
         '',
-        f'共 {len(rows)} 条规则，' + (f'**{len(bad)} 条未通过**' if bad else '全部通过 ✅'),
+        f'共 {len(rows)} 条规则，{dict(blocked="❌", warning="⚠️", **{"pass": "✅"})[level]} **{title}**',
         '',
     ]
     if trial:
@@ -156,6 +180,8 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=()):
         else:
             lines.append('本次变更删除了该规则，请确认是否符合预期。')
         lines += ['', '**处理方法**：' + cell(advice(row), 400), '']
+    if weaker:
+        lines += ['### ⚠️ 检查范围或力度降低（请负责人审核）', ''] + [f'- {cell(x)}' for x in weaker] + ['']
     if guarded:
         lines += ['### ⚠️ 检查程序或流程有改动（请负责人审核）', ''] + [f'- {cell(x)}' for x in guarded] + ['']
     accepted = [r for r in rows if r.get('approved')]
@@ -292,7 +318,7 @@ def marks(rows, maybe=()):
             yield f'::{"notice" if h["lifecycle"] == "persistent" else "warning"} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：疑似与“" + h["rule"] + "”相关")}::{esc("此处为 " + h["raw"] + "，其他文档中为 " + h["expected"] + "。如指同一项规则，请统一数值")}'
 
 
-def report(rows, maybe=(), info=(), trial=False):
+def report(rows, maybe=(), info=(), trial=False, notices=()):
     e = lambda v: html.escape(str(v))
     parts = [
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>'
@@ -300,7 +326,7 @@ def report(rows, maybe=(), info=(), trial=False):
         + '</style><h1>SpecLens 文档检查</h1>'
     ]
     parts.append(
-        f'<p>共 {len(rows)} 条规则，{sum(map(failing, rows))} 条未通过。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'
+        f'<p>共 {len(rows)} 条规则，<strong>{verdict(rows, maybe, notices)[1]}</strong>。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'
         + ('<p><b>试运行模式</b>：仅提示问题，不阻止合并。</p>' if trial else '')
     )
     parts.append(
@@ -314,13 +340,7 @@ def report(rows, maybe=(), info=(), trial=False):
         for h in (current or {}).get('evidence', []):
             facts.append(f'{e(h["file"])} · {e(h.get("raw", "未核实"))}')
         title = e((current or row['before'])['scope'])
-        result = (
-            '需复核'
-            if failing(row)
-            else '有提示'
-            if row.get('hints') or row.get('context') or row.get('lost') or row.get('rewritten')
-            else LABELS[row['status']]
-        )
+        result = '需复核' if failing(row) else '有提示' if needs_attention(row) else LABELS[row['status']]
         parts.append(
             f'<tr><td>{title}</td><td>{e((row.get("policy") or {}).get("raw") or "未登记")}</td><td>{"<br>".join(facts) or "规则已删除"}</td><td>{e(result)}</td></tr>'
         )
@@ -339,6 +359,13 @@ def report(rows, maybe=(), info=(), trial=False):
         removed='删除规则，无法复核',
         contract_changed='规则已改变，需核对范围',
     )
+    if notices:
+        parts.append('<section class="note"><h2>检查配置有改动（请负责人审核）</h2><ul>')
+        parts += [f'<li>{e(x)}</li>' for x in notices] + ['</ul></section>']
+    if accepted := [r for r in rows if r.get('approved')]:
+        parts.append('<section class="note"><h2>已确认的例外（请负责人审核）</h2><ul>')
+        parts += [f'<li>{e(title_of(r))}：{LABELS[r["status"]]}。原因：{e(r["approved"])}</li>' for r in accepted]
+        parts.append('</ul></section>')
     ruled = [r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
     if ruled:
         parts.append('<section style="border-color:#d99a00"><h2>标准值变更（请负责人确认）</h2>')
