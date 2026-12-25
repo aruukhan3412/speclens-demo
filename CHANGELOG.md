@@ -4,7 +4,7 @@
 
 | 版本 | 主要变化 |
 | --- | --- |
-| 1.5.0 | 精简仓库：评测材料移至[存档](https://github.com/aruukhan3412/speclens-demo/tree/a5c1666749a06ad54a3b166a17fc2bc18b75c8a2/benchmark)，手册由 292 行减至约 150 行。检查程序没有变化 |
+| 1.5.0 | 精简仓库：评测材料移至[存档](https://github.com/aruukhan3412/speclens-demo/tree/a5c1666749a06ad54a3b166a17fc2bc18b75c8a2/benchmark)，手册由 292 行减至约 150 行。技能只保留安装包，[源码存档](https://github.com/aruukhan3412/speclens-demo/tree/fc7a2932ef53bf9bbf15e6c9cd194e93e140cdad/skills/speclens-report)。检查程序没有变化 |
 | 1.4.4 | 精简首页，统一中英文说明 |
 | 1.4.3 | 加入完整的 Claude 技能 |
 | 1.4.2 | 用复杂文档重新测试。修复“可以”改成“不能”时不拦截、网页标签造成的误拦、常见套餐名使全文扫描失效等问题 |

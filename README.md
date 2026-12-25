@@ -82,7 +82,7 @@ python -B -m unittest discover -s tests                      # 运行全部测�
 | --- | --- |
 | `docs/`、`speclens.json`、`policies.json` | 示例文档、规则、标准值 |
 | `tools/` | 检查程序与 AI 提醒 |
-| `skills/` | Claude 技能与源文件 |
+| `skills/` | Claude 技能与报告样例（[技能源码存档](https://github.com/aruukhan3412/speclens-demo/tree/fc7a2932ef53bf9bbf15e6c9cd194e93e140cdad/skills/speclens-report)） |
 | `guide/` | 使用手册与效果评估 |
 | `tests/` | 自动化测试 |
 | `action.yml` | 供其他仓库引用 |
