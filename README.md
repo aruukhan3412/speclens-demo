@@ -8,6 +8,19 @@ SpecLens 是一款产品文档一致性检查工具。当同一项产品规则�
 
 本仓库用于演示 SpecLens 与 GitHub Actions 的集成方式。示例文档中的“云舟数据库”为虚构产品。
 
+## 两种用法
+
+| | 适合什么时候 | 怎么用 |
+| --- | --- | --- |
+| **Claude 技能** | 手上有几份文档，想查一次 | [下载 speclens.skill](skills/speclens.skill)，添加到 Claude 后把文档或网址发给它，得到一份报告 |
+| **GitHub 工具** | 文档经常有人改，想持续把关 | 见[接入自己的仓库](#接入自己的仓库)。改动文档时，程序按规则拦截，AI 提醒规则没有覆盖的矛盾 |
+
+技能生成的报告（“星屿网盘”为虚构产品）：
+
+![SpecLens 报告样例：三份文档中的五处矛盾](skills/sample-report.png)
+
+技能的源文件在 [skills/speclens-report](skills/speclens-report)。它与 GitHub 工具共用 `tools/speclens` 中的检查程序，修改后运行 `python tools/build_skill.py` 重新打包。
+
 ## 三步演示
 
 在仓库根目录运行 `python -B benchmark/demo.py`，打开 `reports/demo/` 下三个阶段的 report.html。程序只改动临时副本。再次运行时请指定新目录。
@@ -425,6 +438,8 @@ python -B -m unittest discover -s tests
 | `speclens.json` | 一致性规则：在哪些文档的哪些位置核对 |
 | `policies.json` | 标准值：经负责人确认的数值（可选） |
 | `tools/speclens/` | 检查程序 |
+| `skills/speclens.skill` | 可直接下载的 Claude 技能，源文件在 `skills/speclens-report/` |
+| `skills/speclens/` | 供编程助手起草规则的简短说明 |
 | `tests/` | 边界用例、固定的测试文档与自动化测试 |
 | `action.yml` | 供其他仓库直接引用的 GitHub Action |
 | `benchmark/` | 历史回放、错误注入与新说法用例 |

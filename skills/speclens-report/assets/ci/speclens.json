@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scan": ["docs/**/*.md"],
+  "rules": [
+    {
+      "id": "free-exports",
+      "scope": "个人免费版 · 每个账户每月导出上限",
+      "watch": [["免费","导出"],["free","export"]],
+      "sources": [
+        {"file":"docs/pricing.md","line":"免费版每账户每月最多导出 {value} 次。","unit":"exports"},
+        {"file":"docs/help.md","line":"Free accounts can export {value} times per month.","unit":"exports"}
+      ]
+    },
+    {
+      "id": "retention",
+      "scope": "个人免费版 · 文件保留期",
+      "sources": [
+        {"file":"docs/pricing.md","line":"个人免费版保留文件 {value} 天。","unit":"day"},
+        {"file":"docs/help.md","line":"Free file retention: {value} hours.","unit":"h"}
+      ]
+    },
+    {
+      "id": "team-sso",
+      "scope": "团队版 · 单点登录",
+      "sources": [
+        {"file":"docs/pricing.md","line":"团队版{value}单点登录。","values":{"支持":"yes","不支持":"no"}},
+        {"file":"docs/help.md","line":"Team SSO: {value}.","values":{"included":"yes","unavailable":"no"}}
+      ]
+    }
+  ]
+}
