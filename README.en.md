@@ -4,10 +4,12 @@
 
 The same product rule often appears in several documents: the pricing page, the help centre, the API guide. When one page changes, the others are easy to forget. SpecLens finds the pages that disagree and shows the file, the line and the text.
 
+A real example: in September 2026 the Supabase technical docs raised a disk limit from 16 TB to 64 TB. The pricing page followed 32 days later ([details, in Chinese](guide/evaluation.md#真实案例supabase-磁盘上限)).
+
 ## Two ways to use it
 
 - **Claude skill**, for checking a few pages once. Download [speclens.skill](skills/speclens.skill), add it to Claude and give it documents or links. It writes a report.
-- **GitHub check**, for documents that change often. It runs on every pull request.
+- **GitHub check**, for documents that change often. It runs on every pull request. See the [setup steps, in Chinese](guide/manual.md#4-接入-github).
 
 ![Sample report about a fictional product](skills/sample-report.png)
 
@@ -53,7 +55,7 @@ Python 3.10 or later. No packages are needed.
 ~~~bash
 python -B tools/speclens/docs_ci.py
 python -B tools/speclens/docs_ci.py --base PREVIOUS_CHECKOUT
-python -B -m unittest discover -s tests   # about two minutes
+python -B -m unittest discover -s tests   # two to three minutes
 ~~~
 
 The full [manual](guide/manual.md) and [evaluation](guide/evaluation.md) are in Chinese. Built with the help of AI coding tools. [MIT license](LICENSE).

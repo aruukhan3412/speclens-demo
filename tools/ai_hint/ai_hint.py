@@ -7,6 +7,7 @@ Standard library only. The key is read from DEEPSEEK_API_KEY and is never printe
 import argparse
 import difflib
 import html
+import http.client
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from pathlib import Path
 MARK = '<!-- speclens-ai-hint -->'
 MODEL = 'deepseek-flash'
 MAX_CHARS = 120_000
+SECONDS = 900  # for all questions together: the workflow stops at 20 minutes, and then nobody is told
 PAGES = ('.md', '.mdx')
 SKIP = {'node_modules', 'vendor', 'dist', 'build'}
 # The model does not know which sentences the rules cover, so it may name many of those first.
@@ -143,13 +145,22 @@ def question(docs, base, sent, policies):
     return '\n\n'.join(parts)
 
 
-def send(url, body, headers, method='POST', tries=3):
+def send(url, body, headers, method='POST', tries=3, until=None):
+    """`until` limits the whole exchange. A timeout of urlopen alone starts again with every byte that arrives."""
     data = None if body is None else json.dumps(body).encode()
     for attempt in range(tries):
         request = urllib.request.Request(url, data=data, method=method, headers=headers)
+        left = 180 if until is None else until - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
         try:
-            with urllib.request.urlopen(request, timeout=180) as reply:
-                return json.loads(reply.read() or b'null')
+            with urllib.request.urlopen(request, timeout=min(180, left)) as reply:
+                parts = []
+                while part := reply.read1(65536):
+                    parts.append(part)
+                    if until is not None and time.monotonic() > until:
+                        raise TimeoutError
+                return json.loads(b''.join(parts) or b'null')
         except urllib.error.HTTPError as error:
             if error.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
                 raise
@@ -190,12 +201,15 @@ def ask(text, key, model):
         'response_format': {'type': 'json_object'},
     }
     headers = {'content-type': 'application/json', 'authorization': f'Bearer {key}'}
+    until = time.monotonic() + SECONDS
     for _ in range(2):  # DeepSeek documents that JSON mode sometimes returns blank content
         try:
-            reply = send('https://api.deepseek.com/chat/completions', body, headers)
+            reply = send('https://api.deepseek.com/chat/completions', body, headers, until=until)
         except urllib.error.HTTPError as error:
             raise Unfinished(f'{REASONS.get(error.code, "AI 服务暂时不可用")}（{error.code}）') from None
-        except OSError:
+        except TimeoutError:
+            raise Unfinished('AI 服务超时') from None
+        except (OSError, http.client.HTTPException):
             raise Unfinished('连接不上 AI 服务') from None
         answer = reply['choices'][0]
         if answer['finish_reason'] == 'length':
@@ -254,7 +268,7 @@ def plain(text):
 
 
 def code(text):
-    return '`' + text.replace('`', "'")[:300] + '`'
+    return '`' + ' '.join(text.split()).replace('`', "'")[:300] + '`'  # a file name may hold line breaks
 
 
 def render(hints, dropped, left, model, changed=()):
