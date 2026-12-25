@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.insert(0, str(ROOT / 'tools/speclens'))
 import docs_ci
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from test_release import DISK, FIXTURE, Project
 

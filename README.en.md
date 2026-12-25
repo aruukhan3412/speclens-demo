@@ -27,9 +27,9 @@ Statements that are neither registered nor mentioned by the AI are not guarantee
 
 | Pull request | Result |
 | --- | --- |
-| [One of three pages was not updated](../../pull/1) | Blocked |
-| [All pages were updated](../../pull/2) | Allowed |
-| [Rewording and a new page](../../pull/3) | Allowed, with notes to confirm |
+| [One of three pages was not updated](https://github.com/aruukhan3412/speclens-demo/pull/1) | Blocked |
+| [All pages were updated](https://github.com/aruukhan3412/speclens-demo/pull/2) | Allowed |
+| [Rewording and a new page](https://github.com/aruukhan3412/speclens-demo/pull/3) | Allowed, with notes to confirm |
 
 The product in `docs/` is fictional.
 

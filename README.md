@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-[![SpecLens](../../actions/workflows/speclens.yml/badge.svg?branch=main)](../../actions/workflows/speclens.yml)
+[![SpecLens](https://github.com/aruukhan3412/speclens-demo/actions/workflows/speclens.yml/badge.svg?branch=main)](https://github.com/aruukhan3412/speclens-demo/actions/workflows/speclens.yml)
 
 同一条产品规则常常写在好几份文档里：定价页、帮助中心、接口说明。改了一处，别处容易忘。SpecLens 找出这些对不上的地方，标明文件、行号和原文。
 
@@ -43,11 +43,11 @@
 
 | 场景 | 变更内容 | 检查结果 | 合并状态 |
 | --- | --- | --- | --- |
-| [场景一：遗漏更新](../../pull/1) | 标准值已更新，三份文档中仅更新两份 | 未通过，标明待更新的文件 | 已阻止 |
-| [场景二：同步更新](../../pull/2) | 标准值与三份文档全部更新，并写明原因 | 通过，提示负责人确认标准值变更 | 允许 |
-| [场景三：改写与新增](../../pull/3) | 调整一处表述，并新增一份数值不同的文档 | 通过，附提示 | 允许 |
+| [场景一：遗漏更新](https://github.com/aruukhan3412/speclens-demo/pull/1) | 标准值已更新，三份文档中仅更新两份 | 未通过，标明待更新的文件 | 已阻止 |
+| [场景二：同步更新](https://github.com/aruukhan3412/speclens-demo/pull/2) | 标准值与三份文档全部更新，并写明原因 | 通过，提示负责人确认标准值变更 | 允许 |
+| [场景三：改写与新增](https://github.com/aruukhan3412/speclens-demo/pull/3) | 调整一处表述，并新增一份数值不同的文档 | 通过，附提示 | 允许 |
 
-另有三次完成后关闭的测试：[AI 找到规则查不到的矛盾](../../pull/17)、[程序与 AI 一起检查](../../pull/20)、[改错后拦截、改正后放行](../../pull/15)。
+另有三次完成后关闭的测试：[AI 找到规则查不到的矛盾](https://github.com/aruukhan3412/speclens-demo/pull/17)、[程序与 AI 一起检查](https://github.com/aruukhan3412/speclens-demo/pull/20)、[改错后拦截、改正后放行](https://github.com/aruukhan3412/speclens-demo/pull/15)。
 
 仓库中的“云舟数据库”为虚构产品。
 
