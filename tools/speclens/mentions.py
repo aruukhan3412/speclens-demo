@@ -10,8 +10,8 @@ from decimal import Decimal
 from functools import lru_cache
 
 from documents import NUMBER, UNIT_WORD, cells_of, clean, core, pieces
-from units import CURRENCIES, FACTORS, WORDS, measure, money, multiplier
-from wording import CN, LOWER, PERIODS, digits, tense
+from units import CURRENCIES, FACTORS, WORDS, measure, money, multiplier, scale_for
+from wording import LOWER, PERIODS, digits, tense, today
 
 # Traditional characters used by the words below.
 SIMPLE = str.maketrans(
@@ -38,18 +38,18 @@ TOPICS = {
 }
 # In a sentence, the amount must be stated as an allowance. Tables and attributes state it by their layout.
 ALLOWANCE = {
-    'storage': r'上限|最大|最高|最多|至多|限额|额度|容量|空间|可达|可用|可以|达到|开到|升至|提升|提高|调整|增至|能|支持|提供|包含|[为是有]|[：:]|'
+    'storage': r'上限|最大|最高|最多|至多|限额|额度|容量|空间|可达|可用|可以|达到|开到|升至|提升|提高|调整|增至|能|支持|提供|包含|[为是有]|[：:]|\s[-–—]\s|'
     r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|offers?|gives?|provides?|have|has|is|are|gets?|with|quota|capped)\b',
     'backup': r'保留|保存|留存|最近|以内|内的|任意|\b(?:kept|keep|retain(?:ed)?|retention|last|past|any)\b',
 }
 ALLOWANCE['traffic'] = ALLOWANCE['storage'] + r'|送|每个?月'
 ALLOWANCE['price'] = r''
 ALLOWANCE['count'] = (
-    r'上限|最多|至多|限额|额度|可|支持|包含|含|提供|限制|限|允许|[：:]|'
-    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|allows?|gets?|can|offers?|with)\b'
+    r'上限|最多|至多|限额|额度|可|支持|包含|含|提供|限制|限|允许|[：:]|\s[-–—]\s|'
+    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|allows?|lets?|gives?|provides?|gets?|can|offers?|with)\b'
 )
-RATE = re.compile(r'\s*(?:/\s*s(?:ec)?\b|/\s*秒|ps\b|每秒)', re.I)
-MONTH = 30 * FACTORS['day'][1]
+RATE = re.compile(r'\s*(?:/\s*s(?:ec(?:ond)?)?\b|/\s*秒|ps\b|每秒)', re.I)
+MONTH, YEAR = 30 * FACTORS['day'][1], 365 * FACTORS['day'][1]
 # These amounts are real, but they measure something else.
 OTHER = re.compile(
     r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|分片|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
@@ -64,36 +64,27 @@ METERED = re.compile(
     r'(?:/|\bper\s+)\s*(?!mo|user|seat|月|用户|人)[A-Za-z\u3400-\u9fff]|每\s*(?!个?月|人|用户|席)', re.I
 )
 EXAMPLE = re.compile(r'虚构|示例|举例|假想|\b(?:fictional|hypothetical|example of|for example|sample)\b', re.I)
+MONTHLY = re.compile(PERIODS['月'] + r'|一个?月|1 ?个月|包月', re.I)  # "一个月 99 块"
+BY_MONTH = re.compile(r'billed monthly|month[- ]to[- ]month|按月|月付', re.I)
+PAST_YEAR = re.compile(r'(20\d\d)\s*年(?:时|底|初|间)(?!起|开始|以来|以后|之后|后)')
 YEARLY = re.compile(r'年付|按年|' + PERIODS['年'], re.I)
 AMOUNT = re.compile(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![0-9])')
 CELL = re.compile(r'<(t[hd])\b[^>]*>(.*?)</\1\s*>', re.I | re.S)
 ATTRIBUTE = re.compile(r'([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|\{\s*["\'`]?([^{}"\'`]*)["\'`]?\s*\})')
 
 
-# "十五个项目". A lone "一个" or "每三个" is not an amount.
-COUNTED = re.compile(
-    r'(?<![第每近几数一二两三四五六七八九十百零\d])([二两三四五六七八九十百零]|[一二两三四五六七八九十百零]{2,})(?=\s*[个名位人次条项台张席](?!月))'
-)
-
-
-def chinese_number(text):
-    total = now = 0
-    for c in text:
-        if CN[c] >= 10:
-            total, now = total + (now or 1) * CN[c], 0
-        else:
-            now = CN[c]
-    return total + now
-
-
 def simplify(text):
-    return COUNTED.sub(lambda m: str(chinese_number(m[1])), digits(clean(text).translate(SIMPLE)))
+    return digits(clean(text).translate(SIMPLE))
 
 
 # Sloppy spellings that a reader still understands: 64T, 64 tb, 64 太字节.
 LOOSE = re.compile(r'\s*(?:([TG])(?![A-Za-z/])|((?i:[KMGTP]i?b))(?![A-Za-z/])|([太吉兆])字节)')
 CHINESE_BYTES = dict(太='TB', 吉='GB', 兆='MB')
-UNLIMITED = re.compile(r'不限(?:制|量|容量|流量|空间)?|无限(?:制|量|容量|流量|空间)?|\bunlimited\b', re.I)
+UNLIMITED = re.compile(
+    r'不限(?:制|量|容量|流量|空间)?|无限(?:制|量|容量|流量|空间)?|(?:没有|无|不设)(?:容量|数量|人数|空间)?(?:上限|限制)|'
+    r'\bunlimited\b|\b(?:no|without(?: a| any)?) (?:\w+ )?limits?\b',
+    re.I,
+)
 
 
 def loose_unit(text):
@@ -116,8 +107,9 @@ def amounts(text):
         if cash := money(text, *m.span()):
             out.append(('money', value * cash[1], cash[0], cash[2].strip(), *m.span()))
         elif unit:
-            base, scale = FACTORS[WORDS.get(unit[1], unit[1])]
-            out.append((base, value * scale, base, f'{m[0]} {unit[1]}', *m.span()))
+            base, scale = scale_for(None, WORDS.get(unit[1], unit[1]), value)
+            if base:
+                out.append((base, value * scale, base, f'{m[0]} {unit[1]}', *m.span()))
         elif found := loose_unit(text[m.end() :]):
             base, scale = FACTORS[found[0]]
             out.append((base, value * scale, base, f'{m[0]} {found[1]}', *m.span()))
@@ -184,13 +176,18 @@ def is_rate(text, end):
     return bool(RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[end:])))
 
 
+def of_the_past(text):
+    """An earlier year, as in "2023 年时专业版提供 200 GB", is history and not the current rule."""
+    return any(int(y) < today().year for y in PAST_YEAR.findall(text))
+
+
 def unrelated(text):
     """Every amount in this sentence plainly measures something else: a speed, a step, an alert threshold."""
     text = simplify(text)
     found = amounts(text)
     rate = lambda b: RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[b:]))
     aside = lambda a, b: OTHER.search(clause(text, a, b)) or LOWER.search(clause(text, a, b))
-    return bool(found) and all(aside(a, b) or rate(b) for *_, a, b in found)
+    return of_the_past(text) or bool(found) and all(aside(a, b) or rate(b) for *_, a, b in found)
 
 
 def with_unit(cell, *labels):
@@ -226,21 +223,59 @@ class Vocabulary:
         self.own = {}  # topic: dimension, for measures that rules bring along
         for name, words in (plans or {}).items():
             # A registered name may also be a known one. Then both mean the same plan, under the registered name.
-            same = [k for k, rx in PLANS.items() if any(re.fullmatch(rx, simplify(w), re.I) for w in words)]
+            # "Team" alone is an ordinary word, so the known pattern asks for "Team plan".
+            whole = lambda rx, w: (m := re.match(rx, w + ' plan', re.I)) and m.end() >= len(w)
+            same = [k for k, rx in PLANS.items() if any(whole(rx, simplify(w)) for w in words)]
             taken = [self.plans.pop(k) for k in same if k in self.plans]
             self.plans[f'plan:{name}'] = '|'.join([any_of(words), *taken])
+        self.cache = {}
         for rule in (rules or {}).values():
             if rule.get('terms'):
-                topic = 'terms:' + '|'.join(sorted(rule['terms']))
-                self.topics[topic] = any_of(rule['terms'])
-                self.own[topic] = self.dimension(rule) or 'count'
+                self.learn(rule['terms'], rule)
+        self.guessed = {}
+        for rule in (rules or {}).values():
+            self.guess(rule)
         self.cache = {}
         # A word such as "存储" can be both a known measure and one that a rule brought along. The rule's own measure
         # wins, unless another rule relies on the known one. Otherwise the statement would be matched with no rule.
-        relied = {k for r in (rules or {}).values() if not r.get('terms') for *_, k in self.named(simplify(r['scope']), 'topic')}
+        relied = {
+            k
+            for r in (rules or {}).values()
+            if not self.terms(r)
+            for *_, k in self.named(simplify(r['scope']), 'topic')
+        }
         self.weak = set(TOPICS) - relied if self.own else set()
         self.cache = {}
         self.cell = None  # heading and text of the table cell that is being read
+
+    def learn(self, terms, rule):
+        topic = 'terms:' + '|'.join(sorted(terms))
+        self.topics[topic] = any_of(terms)
+        self.own[topic] = self.dimension(rule) or 'count'
+
+    def guess(self, rule):
+        """A title such as "席位 · 启动版" already names the measure and the plan. Use them when nothing else does."""
+        parts = [p.strip() for p in rule['scope'].split('·')]
+        if len(parts) != 2:
+            return
+        columns = {s.get('column') for s in rule['sources']}
+        known = lambda p: any(re.match(rx, simplify(p) + ' plan', re.I) for rx in self.plans.values())
+        plans = [p for p in parts if known(p) or p in columns or p.endswith(('版', '套餐'))]
+        if len(plans) != 1 or len(plans[0]) < 2:
+            return
+        if not known(plans[0]):
+            self.plans[f'plan:{plans[0]}'] = any_of(plans)
+            self.cache = {}
+        topic = next(p for p in parts if p not in plans)
+        if rule.get('terms') or self.dimension(rule) or not 2 <= len(topic) <= 20:
+            return
+        if topic in self.guessed.values() or not self.named(simplify(topic), 'topic'):
+            self.guessed[rule['scope']] = topic
+            self.learn([topic], rule)
+
+    def terms(self, rule):
+        guess = getattr(self, 'guessed', {}).get(rule['scope'])
+        return rule.get('terms') or ([guess] if guess else None)
 
     def named(self, text, kind):
         """Names in the text. A longer name wins over a shorter one inside it."""
@@ -278,8 +313,8 @@ class Vocabulary:
         plan, kind = self.one(scope, 'plan'), self.dimension(rule)
         if not plan or not any(s.get('values') is None for s in rule['sources']):
             return None
-        if rule.get('terms'):
-            return 'terms:' + '|'.join(sorted(rule['terms'])), plan, kind or 'count'
+        if terms := self.terms(rule):
+            return 'terms:' + '|'.join(sorted(terms)), plan, kind or 'count'
         topic = self.one(scope, 'topic')
         if topic not in TOPICS or kind is None:
             return None
@@ -290,7 +325,7 @@ class Vocabulary:
             return None
         return topic, plan, kind
 
-    def counts(self, text, context):
+    def counts(self, text, context, plan_above=''):
         """Plain counts such as "10 个席位" or "10 seats", for measures that rules bring along."""
         for topic, kind in self.own.items():
             if kind != 'count':
@@ -300,7 +335,9 @@ class Vocabulary:
                 scale, word = multiplier(text[m.end() :])
                 end = m.end() + len(word)
                 rest, counter = text[end:], r'(?:[个位名人次条项份台只张]\s*)?'
-                after = re.match(rf'\s*{counter}(?:(?!per|each)[A-Za-z]+\s+)?(?:{name})', rest, re.I)
+                after = re.match(
+                    rf'\s*{counter}(?:(?!per|each)[A-Za-z]+\s+|[^\W\d_a-zA-Z的每]{{2}})?(?:{name})', rest, re.I
+                )
                 before = re.search(
                     rf'(?<!每)(?<!每个)(?<!每位)(?<!per )(?<!each )(?:{name})[^，,；;。\d]{{0,12}}$',
                     text[: m.start()],
@@ -310,9 +347,16 @@ class Vocabulary:
                 alone = re.search(name, context, re.I) and re.fullmatch(
                     rf'\s*{counter}\s*(?:(?:/|per|a|每)\s*(?:个?月|months?|mo)\.?)?\s*', rest, re.I
                 )
-                if alone or (after or before) and re.search(ALLOWANCE['count'], text, re.I):
+                listed = plan_above and not text[: m.start()].strip()  # "- 40 users" under a plan
+                if alone or after and listed or (after or before) and re.search(ALLOWANCE['count'], text, re.I):
                     raw = text[m.start() : end].strip()
                     yield topic, 'count', Decimal(m[0].replace(',', '')) * scale, 'count', raw, *m.span()
+
+    def names_only(self, text):
+        """The plan, when the line is nothing but its name: "**专业版**", "- Pro:"."""
+        text = core(simplify(text)).strip(' :：')
+        spots = self.named(text, 'plan')
+        return spots[0][2] if len(spots) == 1 and spots[0][:2] == (0, len(text)) else None
 
     def statements(self, lines):
         """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
@@ -331,24 +375,37 @@ class Vocabulary:
                         self.cell = (head[i], c)
                         yield n, f'{head[i]} · {row[0]}', with_unit(c, head[i], row[0]), ''
         self.cell = None
+        asked = ''  # a question, answered by the next line
         owner = {}  # plan named by the heading above, and by the line that introduces a list
         for n, t in joined_tags(lines):
             plan = {k for *_, k in self.named(simplify(t), 'plan')}
+            if t.startswith('</'):
+                owner.pop('tag', None)
+            elif t.startswith('<') and not t.endswith('/>') and '</' not in t:
+                for value in re.findall(r'\b(?:label|title|name)=["\']([^"\']+)["\']', t):
+                    if inside := self.names_only(value):  # <TabItem label="Pro">
+                        owner['tag'] = inside
+            question, asked = asked, '' if t else asked
+            if core(t).endswith(('?', '？')) and '|' not in t:
+                asked = core(t)
             if heading := re.match(r'(#{1,6})\s', t):
                 level = len(heading[1])
-                owner = {k: v for k, v in owner.items() if isinstance(k, int) and k < level}
+                owner = {k: v for k, v in owner.items() if k == 'tag' or isinstance(k, int) and k < level}
                 if len(plan) == 1:
                     owner[level] = min(plan)
                 continue
             item = re.match(r'(?:[-*+]|\d+[.)])\s', t)
+            only = self.names_only(t) if len(plan) == 1 else None
             if t and not item:
                 owner.pop('list', None)
-                if t.endswith(('：', ':')) and len(plan) == 1:
-                    owner['list'] = min(plan)
-            if t.startswith('|') or not re.search(r'\d|不限|无限|unlimited', simplify(t), re.I):
+            if only or t and not item and t.endswith(('：', ':')) and len(plan) == 1:
+                owner['list'] = min(plan)
+            if t.startswith('|') or not re.search(r'\d', words := simplify(t)) and not UNLIMITED.search(words):
                 continue
-            above = owner.get('list') or next(
-                (owner[k] for k in sorted((k for k in owner if k != 'list'), reverse=True)), ''
+            above = (
+                owner.get('list')
+                or owner.get('tag')
+                or next((owner[k] for k in sorted((k for k in owner if isinstance(k, int)), reverse=True)), '')
             )
             for tag in re.finditer(r'<[A-Z][\w.]*\s([^<>]*)', t):
                 pairs = [(words_before(k), next((x for x in v if x), '')) for k, *v in ATTRIBUTE.findall(tag[1])]
@@ -357,17 +414,18 @@ class Vocabulary:
                     if re.search(r'\d', v) and k not in ('name', 'plan', 'title', 'tier'):
                         yield n, f'{label} · {k}', v, ''
             plain = re.sub(r'\]\([^)]*\)', ']', re.sub(r'<[^>]*>', ' ', t))
-            for piece in pieces(plain):
-                yield n, '', piece, above if not plan else ''
+            for i, piece in enumerate(pieces(plain)):
+                answer = question and not i and not self.named(simplify(piece), 'plan')
+                yield n, question if answer else '', piece, above if not plan else ''
 
     def claims(self, lines):
         """Every amount on the page that has both a topic and a plan."""
         out = []
         for n, context, holder, above in self.statements(lines):
             context, text = simplify(context), simplify(holder)
-            if '~~' in text:
+            if '~~' in text or of_the_past(text):
                 continue
-            found = [(None, *x) for x in amounts(text)] + list(self.counts(text, context))
+            found = [(None, *x) for x in amounts(text)] + list(self.counts(text, context, above))
             for m in UNLIMITED.finditer(text):
                 topic = self.one(context, 'topic') or self.nearest(text, m.start(), 'topic')
                 kind = 'count' if topic in self.own else TOPICS[topic][0] if topic in TOPICS else None
@@ -385,8 +443,9 @@ class Vocabulary:
                     named_after = [k for start, _, k in self.named(text, 'topic') if start == b + after.end()]
                     topic = topic or (named_after[0] if named_after else self.nearest(text, a, 'topic'))
                     plan = self.nearest(text, a, 'plan') or above or None
-                if kind == 'month' and topic == 'backup':
-                    kind, code, value = 'ms', 'ms', value * MONTH
+                if kind == 'month' and (topic == 'backup' or self.own.get(topic) == 'ms'):
+                    years, months = divmod(value, 12)
+                    kind, code, value = 'ms', 'ms', years * YEAR + months * MONTH
                 if RATE.match(text[b:] if kind == 'money' else re.sub(r'^\s*[A-Za-z]+', '', text[b:])):
                     continue
                 if counted:
@@ -395,9 +454,9 @@ class Vocabulary:
                     if self.own[topic] != code:
                         continue
                 elif kind == 'money':
-                    if YEARLY.search(f'{context} {text}'):
+                    if YEARLY.search(f'{context} {here}') or YEARLY.search(text) and not BY_MONTH.search(here):
                         continue
-                    monthly = re.search(PERIODS['月'], text, re.I)
+                    monthly = MONTHLY.search(text)
                     if topic not in (None, 'price') and not monthly:
                         continue
                     topic = 'price' if topic == 'price' or monthly else None
@@ -408,7 +467,13 @@ class Vocabulary:
                 if (
                     topic
                     and plan
-                    and (context or value.is_infinite() or re.search(ALLOWANCE.get(topic, ''), text, re.I))
+                    and (
+                        context
+                        or value.is_infinite()
+                        or above
+                        and not text[:a].strip()
+                        or re.search(ALLOWANCE.get(topic, ''), text, re.I)
+                    )
                 ):
                     when = tense(text, a, b)
                     out.append(

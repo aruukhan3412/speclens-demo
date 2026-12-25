@@ -11,7 +11,7 @@ from units import FACTORS, WORDS
 PATH = re.compile(r'[^\x00-\x1f\x7f`|<>\\:*?"\u202a-\u202e\u2066-\u2069]+')
 
 
-DOCS = ('.md', '.mdx', '.txt')
+DOCS = ('.md', '.mdx', '.markdown', '.txt')
 # Read line by line, and only where a rule names the file. They are never searched for other statements.
 CODE = {
     **dict.fromkeys(
@@ -224,11 +224,16 @@ def page_lines(root, name):
 
 
 def paragraphs(lines):
-    """Join soft-wrapped lines, so a sentence split over two lines still matches."""
+    """Join soft-wrapped lines, so a sentence split over two lines still matches.
+
+    A page without empty lines is cut between sentences, to keep the time in proportion to its length."""
     out = []
     joined = False
     for n, t in lines:
         starts = re.match(r'(?:[-*+>]|#{1,6}|\d+[.)])\s|\|', t)
+        size = len(out[-1][1]) if out else 0
+        if size > 3000 or size > 1000 and out[-1][1].endswith(('。', '.', '！', '？', '!', '?')):
+            joined = False
         if t and joined and not starts:
             first, text = out[-1]
             gap = '' if ord(text[-1]) > 0x2E7F and ord(t[0]) > 0x2E7F else ' '
