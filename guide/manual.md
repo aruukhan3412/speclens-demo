@@ -108,7 +108,19 @@ python -B tools/speclens/discover.py --root 项目目录
 
 ### 保护检查配置
 
-提交者可以在同一个合并请求中修改工作流，使检查失效，程序自身防不住。请参照 [CODEOWNERS](../.github/CODEOWNERS) 指定负责人，并在分支规则中开启“Require review from Code Owners”，禁止绕过。提交者不能批准自己的请求，因此至少需要两个人。
+**写明原因不等于有人批准。** 两者由不同的机制负责：
+
+| | `approvals` 中的原因 | GitHub 的分支规则 |
+| --- | --- | --- |
+| 作用 | 留下记录，说明为什么改 | 强制由另一个人批准 |
+| 谁来做 | 提交者自己可以填写 | 提交者不能批准自己的请求 |
+| 能否防止有意绕过 | 不能 | 能，前提是没有人可以绕过分支规则 |
+
+提交者还可以在同一个合并请求中修改工作流，使检查失效，程序自身防不住。因此，用作团队的强制门禁时，请完成以下设置（至少需要两个人）：
+
+1. 参照 [CODEOWNERS](../.github/CODEOWNERS)，为检查程序、工作流、`speclens.json` 和 `policies.json` 指定负责人。
+2. 在 Settings → Rules 的分支规则中勾选“Require a pull request before merging”，把所需批准数设为 1 以上，并勾选“Require review from Code Owners”和“Dismiss stale pull request approvals when new commits are pushed”。
+3. 让“Bypass list”保持为空。
 
 ### AI 提醒（可选）
 
@@ -146,4 +158,4 @@ python -B tools/speclens/discover.py --root 项目目录
 - `approvals`：删除规则、更换标准值的关联或改写登记语句时，写明原因即可放行。只对这一次改动有效，不能放行数值错误。`rule` 填 `检查设置`，可放行检查模式等设置的改动。
 - `ignore`：不再提示这句话，对 AI 提醒同样有效。原句改动后自动失效。
 
-两者都会在报告中列出，由负责人审核。
+两者都会在报告中列出，由负责人审核。程序不核实是否有人批准，见[保护检查配置](#保护检查配置)。

@@ -131,7 +131,8 @@ class Release(unittest.TestCase):
         self.approve('rule-1')
         code, text, rows = self.project.check()
         self.assertEqual((code, rows['rule-1']['approved']), (0, '负责人已确认'))
-        self.assertIn('已确认的例外', text)
+        self.assertIn('已写明原因，尚未审核', text)
+        self.assertEqual(self.coverage()['awaiting_review'], ['rule-1'])
 
     def test_confirmation_never_covers_wrong_numbers(self):
         self.new_wording()
@@ -180,8 +181,19 @@ class Release(unittest.TestCase):
                 self.approve('检查设置')
                 code, text, _ = self.project.check()
                 self.assertEqual((code, self.coverage()['result']), (0, 'warning'))
-                self.assertIn('已写明原因：负责人已确认', text)
+                self.assertIn('程序不核实是否有人批准', text)
+                self.assertIn('| 检查设置 | 检查设置或程序有改动 | 负责人已确认 |', text)
+                self.assertIn('::warning file=speclens.json', text)
+                self.assertEqual(self.coverage()['awaiting_review'], ['检查设置'])
+                page = self.project.top / f'out{self.project.runs}/report.html'
+                self.assertIn('程序不核实是否有人批准', page.read_text(encoding='utf8'))
                 self.assertNotIn('未生效', text)
+
+    def test_a_reason_without_a_change_to_the_settings_has_no_effect(self):
+        self.approve('检查设置')
+        code, text, _ = self.project.check()
+        self.assertEqual((code, self.coverage()['awaiting_review']), (0, []))
+        self.assertIn('approvals 未生效：检查设置', text)
 
     def test_raising_or_keeping_the_mode_needs_no_reason(self):
         for before, now in (('trial', 'standard'), ('standard', 'strict'), ('trial', 'trial'), ('strict', 'strict')):

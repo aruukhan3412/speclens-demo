@@ -663,6 +663,13 @@ def lowered(now, before):
 SETTINGS = '检查设置'  # used in `approvals`; a rule id is ASCII, so the two never clash
 
 
+def excuse(root, base):
+    """The reason written in this change for altering the check. Its author wrote it, so it is not an approval by
+    somebody else: only the branch rules of the repository can require that."""
+    altered = loosened(root, base) or guarded_changes(root, base)
+    return fresh_approvals(root, base).get(SETTINGS, '') if altered else ''
+
+
 def unconfirmed(root, base, weaker, guarded):
     """Changes to the check itself that stop the merge until this change gives a reason.
     Always a lower mode; in strict mode everything that weakens or alters the check."""

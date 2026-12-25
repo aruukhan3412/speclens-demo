@@ -143,6 +143,8 @@ def needs_attention(row):
     )
 
 
+EXCUSED = '已写明原因，尚未审核'
+NOT_APPROVED = '原因由提交者填写，程序不核实是否有人批准，请负责人审核。'
 CONFIRM = '请撤回这些改动；如确有需要，请在 speclens.json 的 approvals 中添加 {"rule": "检查设置", "reason": "原因"}，由负责人审核。'
 
 
@@ -156,7 +158,7 @@ def verdict(rows, maybe=(), extra=(), held=()):
     return 'pass', '已登记规则检查通过'
 
 
-def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=(), held=()):
+def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=(), held=(), reason=''):
     bad = [r for r in rows if failing(r)]
     level, title = verdict(rows, maybe, [*guarded, *weaker], held)
     lines = [
@@ -193,9 +195,11 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
     if guarded:
         lines += ['### ⚠️ 检查程序或流程有改动（请负责人审核）', ''] + [f'- {cell(x)}' for x in guarded] + ['']
     accepted = [r for r in rows if r.get('approved')]
-    if accepted:
-        lines += ['### ⚠️ 已确认的例外（请负责人审核）', '', '| 规则 | 变更 | 原因 |', '|---|---|---|']
-        lines += [f'| {cell(title_of(r))} | {LABELS[r["status"]]} | {cell(r["approved"])} |' for r in accepted] + ['']
+    if accepted or reason:
+        lines += [f'### ⚠️ {EXCUSED}', '', NOT_APPROVED, '', '| 规则 | 变更 | 原因 |', '|---|---|---|']
+        lines += [f'| {cell(title_of(r))} | {LABELS[r["status"]]} | {cell(r["approved"])} |' for r in accepted]
+        lines += [f'| 检查设置 | 检查设置或程序有改动 | {cell(reason)} |'] if reason else []
+        lines.append('')
     ruled = [r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
     if ruled:
         lines += [
@@ -286,17 +290,19 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
     return '\n'.join(lines) + '\n'
 
 
-def annotations(rows, maybe=(), trial=False, held=()):
-    out = marks(rows, maybe, held)
+def annotations(rows, maybe=(), trial=False, held=(), reason=''):
+    out = marks(rows, maybe, held, reason)
     return (re.sub('^::error', '::warning', x) for x in out) if trial else out
 
 
-def marks(rows, maybe=(), held=()):
+def marks(rows, maybe=(), held=(), reason=''):
     """GitHub shows these next to the changed lines. Document text is escaped so it cannot issue commands."""
     esc = lambda t: str(t).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     prop = lambda t: esc(t).replace(':', '%3A').replace(',', '%2C')
     for x in held:
         yield f'::error file=speclens.json,line=1,title={prop("SpecLens：检查设置的改动需要写明原因")}::{esc(x)}'
+    if reason:
+        yield f'::warning file=speclens.json,line=1,title={prop("SpecLens：" + EXCUSED)}::{esc("检查设置：" + reason)}'
     for x in (r['policy'] for r in rows if (r.get('policy') or {}).get('changed')):
         yield f'::{"error" if x["blocking"] else "warning"} file={policy.FILE},line=1,title={prop("SpecLens：标准值变更，请负责人确认")}::{esc(x["problem"] or x["name"] + "由 " + x["before"] + " 改为 " + x["raw"] + "。原因：" + x["reason"])}'
     for row in rows:
@@ -328,13 +334,13 @@ def marks(rows, maybe=(), held=()):
                 yield f'::warning file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：表述已调整，请确认含义")}::{esc("原句：" + h["old"] + "；现句：" + h["new"])}'
     for row in rows:
         if row.get('approved'):
-            yield f'::warning file=speclens.json,line=1,title={prop("SpecLens：已确认的例外，请负责人审核")}::{esc(title_of(row) + "：" + row["approved"])}'
+            yield f'::warning file=speclens.json,line=1,title={prop("SpecLens：" + EXCUSED)}::{esc(title_of(row) + "：" + row["approved"])}'
     for h in maybe:
         if PATH.fullmatch(h['file']):
             yield f'::{"notice" if h["lifecycle"] == "persistent" else "warning"} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：疑似与“" + h["rule"] + "”相关")}::{esc("此处为 " + h["raw"] + "，其他文档中为 " + h["expected"] + "。如指同一项规则，请统一数值")}'
 
 
-def report(rows, maybe=(), info=(), trial=False, notices=(), held=()):
+def report(rows, maybe=(), info=(), trial=False, notices=(), held=(), reason=''):
     e = lambda v: html.escape(str(v))
     parts = [
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>'
@@ -380,8 +386,10 @@ def report(rows, maybe=(), info=(), trial=False, notices=(), held=()):
         parts += [f'<li>{e(x)}</li>' for x in notices] + ['</ul>']
         parts += [f'<p><b>未通过</b>：{e(CONFIRM)}</p>'] if held else []
         parts.append('</section>')
-    if accepted := [r for r in rows if r.get('approved')]:
-        parts.append('<section class="note"><h2>已确认的例外（请负责人审核）</h2><ul>')
+    accepted = [r for r in rows if r.get('approved')]
+    if accepted or reason:
+        parts.append(f'<section class="note"><h2>{EXCUSED}</h2><p>{NOT_APPROVED}</p><ul>')
+        parts += [f'<li>检查设置或程序有改动。原因：{e(reason)}</li>'] if reason else []
         parts += [f'<li>{e(title_of(r))}：{LABELS[r["status"]]}。原因：{e(r["approved"])}</li>' for r in accepted]
         parts.append('</ul></section>')
     ruled = [r['policy'] for r in rows if (r.get('policy') or {}).get('changed')]
