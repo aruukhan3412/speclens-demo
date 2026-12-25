@@ -67,6 +67,7 @@ from review import (  # noqa: F401
     context_changes,
     context_label,
     doc_files,
+    excuse,
     failing,
     follow,
     footnotes,
@@ -114,7 +115,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.6.0'
+VERSION = '1.6.1'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -152,12 +153,11 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
     info += [f'ignore 中已失效的语句：{x["file"]}：{x["text"]}' for x in stale_ignores(root)]
     if base:
         used = {r['id'] for r in rows if r.get('approved')}
-        fresh = fresh_approvals(root, base)
-        if loosened(root, base) or guarded_changes(root, base):
+        if excuse(root, base):
             used.add(SETTINGS)
-            if reason := fresh.get(SETTINGS):
-                info.append(f'检查设置的改动已写明原因：{reason}')
-        info += [f'approvals 未生效：{k}（无需确认，或数值仍有冲突）' for k in fresh if k not in used]
+        info += [
+            f'approvals 未生效：{k}（无需确认，或数值仍有冲突）' for k in fresh_approvals(root, base) if k not in used
+        ]
     if not quiet and json.loads(read(root, 'speclens.json')).get('mode') == 'trial':
         info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
     return info
@@ -172,11 +172,11 @@ def pictures(root, files):
     return count
 
 
-def write_reports(out, rows, maybe, info, quiet, message, details, notices, held):
+def write_reports(out, rows, maybe, info, quiet, message, details, notices, held, reason):
     out.mkdir(parents=True)
     dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)
     (out / 'report.md').write_text(message, encoding='utf8')
-    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices, held), encoding='utf8')
+    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices, held, reason), encoding='utf8')
     (out / 'report.json').write_text(dump(rows), encoding='utf8')
     (out / 'coverage.json').write_text(dump(details), encoding='utf8')
 
@@ -205,8 +205,9 @@ def main():
         guarded = guarded_changes(root, base) if base else []
         weaker = loosened(root, base) if base else []
         held = unconfirmed(root, base, weaker, guarded) if base else []
+        reason = excuse(root, base) if base else ''
         weaker += [f'未能检查 {name}：{why}' for name, why in skipped if why not in ('更新日志', '不支持的格式')]
-        message = summary(rows, maybe, info, quiet, guarded, weaker, unclear, held)
+        message = summary(rows, maybe, info, quiet, guarded, weaker, unclear, held, reason)
         details = dict(
             version=VERSION,
             compared=bool(base),
@@ -216,6 +217,7 @@ def main():
             guarded_changes=guarded,
             loosened=weaker,
             unconfirmed=held,
+            awaiting_review=[r['id'] for r in rows if r.get('approved')] + ([SETTINGS] if reason else []),
             unread=unclear,
             enforced=not quiet,
             rules=len(rules),
@@ -224,14 +226,14 @@ def main():
             skipped=[dict(file=a, reason=b) for a, b in skipped],
             reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
         )
-        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded], held)
+        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded], held, reason)
         if args.summary:
             with args.summary.open('a', encoding='utf8') as f:
                 f.write(message)
         sys.stdout.reconfigure(encoding='utf8')
         print(message)
         if os.environ.get('GITHUB_ACTIONS') == 'true':
-            print('\n'.join(annotations(rows, maybe, quiet, held)))
+            print('\n'.join(annotations(rows, maybe, quiet, held, reason)))
         return int((any(map(failing, rows)) or bool(held)) and not quiet)
     except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
         print('SpecLens configuration/input error:', type(exc).__name__, exc, file=sys.stderr)

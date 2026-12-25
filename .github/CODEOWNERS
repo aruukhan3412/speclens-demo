@@ -1,7 +1,7 @@
 # 这些文件决定检查什么、怎么检查。改动它们需要负责人审核。
 # 只有在分支规则中开启 “Require review from Code Owners” 后才会强制执行。
 /.github/          @aruukhan3412
-/tools/speclens/   @aruukhan3412
+/tools/            @aruukhan3412
 /action.yml        @aruukhan3412
 /speclens.json     @aruukhan3412
 /policies.json     @aruukhan3412
