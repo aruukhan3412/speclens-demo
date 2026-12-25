@@ -1,6 +1,7 @@
 """The AI step with a stand-in for the network: no key and no cost."""
 
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -149,15 +150,34 @@ class Hints(unittest.TestCase):
         mine = dict(id=5, body=ai_hint.MARK, user=dict(login='github-actions[bot]'))
         wrong = urllib.error.HTTPError('https://api.deepseek.com', 401, 'x', {}, None)
         self.assertIn('API key 无效', self.run_it(error=wrong, old=[mine]))
-        self.assertIn('没有结果', self.posted()[0][2]['body'])
-        self.assertIn('连接不上', self.run_it(error=urllib.error.URLError('x')))
-        self.assertEqual(self.posted(), [])
+        self.assertEqual([c[0] for c in self.posted()], ['PATCH'])
+        self.assertIn('没有完成检查', self.posted()[0][2]['body'])
         self.assertIn('没有答完', self.run_it(stop='length'))
         self.assertIn('没有给出完整回答', self.run_it(stop='content_filter'))
         for bad in (dict(problem='x'), 'x', dict(REAL, problem=3), dict(REAL, places=None)):
             self.assertIn('格式不对', self.run_it([bad]))
         empty = urllib.error.HTTPError('https://api.deepseek.com', 402, 'x', {}, None)
         self.assertIn('余额不足', self.run_it(error=empty))
+
+    def test_an_unfinished_check_is_always_shown_in_the_pull_request(self):
+        cases = [dict(error=urllib.error.URLError('x')), dict(error=RuntimeError('SECRET')), dict(stop='length'), dict(blank=2)]
+        for case in cases:
+            out = self.run_it(**case)
+            self.assertIn('::warning::', out)
+            self.assertNotIn('SECRET', out)
+            self.assertEqual([c[0] for c in self.posted()], ['POST'], case)
+            self.assertIn('没有完成检查', self.posted()[0][2]['body'])
+            self.assertNotIn('没有发现', self.posted()[0][2]['body'])
+        self.assertNotIn('::warning::', self.run_it([]))
+
+    def test_comments_of_deleted_accounts_are_passed_over(self):
+        self.run_it([REAL], old=[dict(id=1, body=None, user=None), dict(id=2, body=ai_hint.MARK, user=None)])
+        self.assertEqual([c[0] for c in self.posted()], ['POST'])
+
+    def test_a_comment_that_cannot_be_written_is_mentioned(self):
+        for error in (http.client.IncompleteRead(b''), urllib.error.URLError('x'), AttributeError('x')):
+            with mock.patch.object(ai_hint, 'comment', side_effect=error):
+                self.assertIn('没能写进合并请求', self.run_it([REAL]))
 
     def test_a_blank_answer_is_asked_again_once(self):
         self.assertIn('本次改动带来', self.run_it([REAL], blank=1))
@@ -197,7 +217,7 @@ class Hints(unittest.TestCase):
         self.assertIn('`docs/long.md` 因篇幅太长没有检查', self.run_it([]))
         self.write('docs/faq.md', FAQ, self.base)
         self.assertIn('这次改动的文档太长', self.run_it([]))
-        self.assertEqual(self.asked(), [])
+        self.assertEqual((self.asked(), [c[0] for c in self.posted()]), ([], ['POST']))
 
     def test_changed_pages_are_sent_first_when_there_is_too_much(self):
         docs = {'a.md': 'x' * 60, 'b.md': 'y' * 60}

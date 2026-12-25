@@ -1,5 +1,6 @@
 """The downloadable skill holds the current checker and works on its own."""
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,10 @@ class Package(unittest.TestCase):
         current['LICENSE'] = (ROOT / 'LICENSE').read_bytes()
         self.assertEqual(sorted(inside), sorted(current))
         self.assertEqual([n for n in current if inside[n] != current[n]], [], 'replace these files in speclens/ci/')
+
+    def test_the_version_matches_the_changelog(self):
+        latest = re.search(r'^\| (\d+\.\d+\.\d+) \|', (ROOT / 'CHANGELOG.md').read_text(encoding='utf8'), re.M)[1]
+        self.assertIn(f"VERSION = '{latest}'", (ROOT / 'tools/speclens/docs_ci.py').read_text(encoding='utf8'))
 
     def test_the_unpacked_skill_passes_its_own_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
