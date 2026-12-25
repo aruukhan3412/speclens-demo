@@ -95,10 +95,8 @@ python -B -m unittest discover -s tests
 | `policies.json` | 标准值：经负责人确认的数值（可选） |
 | `tools/speclens/` | 检查程序 |
 | `skills/speclens.skill` | 可直接下载的 Claude 技能，源文件在 `skills/speclens-report/` |
-| `skills/speclens/` | 供编程助手起草规则的简短说明 |
 | `tests/` | 边界用例、固定的测试文档与自动化测试 |
 | `action.yml` | 供其他仓库直接引用的 GitHub Action |
-| `benchmark/` | 历史回放、错误注入与新说法用例 |
 | `.github/workflows/` | GitHub Actions 配置 |
 
 ## 说明
