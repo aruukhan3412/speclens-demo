@@ -235,7 +235,7 @@ def main():
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             print('\n'.join(annotations(rows, maybe, quiet, held, reason)))
         return int((any(map(failing, rows)) or bool(held)) and not quiet)
-    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError) as exc:
         print('SpecLens configuration/input error:', type(exc).__name__, exc, file=sys.stderr)
         return 2
     except Exception:  # exit code 1 means "documents disagree"; a crash must never look like that

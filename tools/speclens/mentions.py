@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from documents import NUMBER, UNIT_WORD, cells_of, clean, core, pieces
 from units import CURRENCIES, FACTORS, WORDS, measure, money, multiplier
-from wording import CN, LOWER, PERIODS, digits, tense
+from wording import LOWER, PERIODS, digits, tense, today
 
 # Traditional characters used by the words below.
 SIMPLE = str.maketrans(
@@ -46,10 +46,10 @@ ALLOWANCE['traffic'] = ALLOWANCE['storage'] + r'|送|每个?月'
 ALLOWANCE['price'] = r''
 ALLOWANCE['count'] = (
     r'上限|最多|至多|限额|额度|可|支持|包含|含|提供|限制|限|允许|[：:]|'
-    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|allows?|gets?|can|offers?|with)\b'
+    r'\b(?:up to|max(?:imum)?|limit(?:ed)?|includes?|supports?|allows?|lets?|gives?|provides?|gets?|can|offers?|with)\b'
 )
-RATE = re.compile(r'\s*(?:/\s*s(?:ec)?\b|/\s*秒|ps\b|每秒)', re.I)
-MONTH = 30 * FACTORS['day'][1]
+RATE = re.compile(r'\s*(?:/\s*s(?:ec(?:ond)?)?\b|/\s*秒|ps\b|每秒)', re.I)
+MONTH, YEAR = 30 * FACTORS['day'][1], 365 * FACTORS['day'][1]
 # These amounts are real, but they measure something else.
 OTHER = re.compile(
     r'默认|初始|新建|创建|起步|单个文件|单文件|单次|每次|单表|单库|分片|附件|上传|导入|对象存储|日志|内存|缓存|快照大小|'
@@ -64,36 +64,26 @@ METERED = re.compile(
     r'(?:/|\bper\s+)\s*(?!mo|user|seat|月|用户|人)[A-Za-z\u3400-\u9fff]|每\s*(?!个?月|人|用户|席)', re.I
 )
 EXAMPLE = re.compile(r'虚构|示例|举例|假想|\b(?:fictional|hypothetical|example of|for example|sample)\b', re.I)
+MONTHLY = re.compile(PERIODS['月'] + r'|一个?月|1 ?个月|包月', re.I)  # "一个月 99 块"
+PAST_YEAR = re.compile(r'(20\d\d)\s*年(?:时|底|初|间)(?!起|开始|以来|以后|之后|后)')
 YEARLY = re.compile(r'年付|按年|' + PERIODS['年'], re.I)
 AMOUNT = re.compile(r'(?<![A-Za-z0-9_.,])' + NUMBER + r'(?![0-9])')
 CELL = re.compile(r'<(t[hd])\b[^>]*>(.*?)</\1\s*>', re.I | re.S)
 ATTRIBUTE = re.compile(r'([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|\{\s*["\'`]?([^{}"\'`]*)["\'`]?\s*\})')
 
 
-# "十五个项目". A lone "一个" or "每三个" is not an amount.
-COUNTED = re.compile(
-    r'(?<![第每近几数一二两三四五六七八九十百零\d])([二两三四五六七八九十百零]|[一二两三四五六七八九十百零]{2,})(?=\s*[个名位人次条项台张席](?!月))'
-)
-
-
-def chinese_number(text):
-    total = now = 0
-    for c in text:
-        if CN[c] >= 10:
-            total, now = total + (now or 1) * CN[c], 0
-        else:
-            now = CN[c]
-    return total + now
-
-
 def simplify(text):
-    return COUNTED.sub(lambda m: str(chinese_number(m[1])), digits(clean(text).translate(SIMPLE)))
+    return digits(clean(text).translate(SIMPLE))
 
 
 # Sloppy spellings that a reader still understands: 64T, 64 tb, 64 太字节.
 LOOSE = re.compile(r'\s*(?:([TG])(?![A-Za-z/])|((?i:[KMGTP]i?b))(?![A-Za-z/])|([太吉兆])字节)')
 CHINESE_BYTES = dict(太='TB', 吉='GB', 兆='MB')
-UNLIMITED = re.compile(r'不限(?:制|量|容量|流量|空间)?|无限(?:制|量|容量|流量|空间)?|\bunlimited\b', re.I)
+UNLIMITED = re.compile(
+    r'不限(?:制|量|容量|流量|空间)?|无限(?:制|量|容量|流量|空间)?|(?:没有|无|不设)(?:容量|数量|人数|空间)?(?:上限|限制)|'
+    r'\bunlimited\b|\b(?:no|without(?: a| any)?) (?:\w+ )?limits?\b',
+    re.I,
+)
 
 
 def loose_unit(text):
@@ -184,13 +174,18 @@ def is_rate(text, end):
     return bool(RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[end:])))
 
 
+def of_the_past(text):
+    """"2023 年时专业版提供 200 GB" is history, not the current rule."""
+    return any(int(y) < today().year for y in PAST_YEAR.findall(text))
+
+
 def unrelated(text):
     """Every amount in this sentence plainly measures something else: a speed, a step, an alert threshold."""
     text = simplify(text)
     found = amounts(text)
     rate = lambda b: RATE.match(re.sub(r'^\s*[A-Za-z]+', '', text[b:]))
     aside = lambda a, b: OTHER.search(clause(text, a, b)) or LOWER.search(clause(text, a, b))
-    return bool(found) and all(aside(a, b) or rate(b) for *_, a, b in found)
+    return of_the_past(text) or bool(found) and all(aside(a, b) or rate(b) for *_, a, b in found)
 
 
 def with_unit(cell, *labels):
@@ -314,6 +309,12 @@ class Vocabulary:
                     raw = text[m.start() : end].strip()
                     yield topic, 'count', Decimal(m[0].replace(',', '')) * scale, 'count', raw, *m.span()
 
+    def names_only(self, text):
+        """The plan, when the line is nothing but its name: "**专业版**", "- Pro:"."""
+        text = core(simplify(text)).strip(' :：')
+        spots = self.named(text, 'plan')
+        return spots[0][2] if len(spots) == 1 and spots[0][:2] == (0, len(text)) else None
+
     def statements(self, lines):
         """(line, words that give the context, words that hold the amount, plan named above) for the whole page."""
         lead, before = '', {}
@@ -331,9 +332,13 @@ class Vocabulary:
                         self.cell = (head[i], c)
                         yield n, f'{head[i]} · {row[0]}', with_unit(c, head[i], row[0]), ''
         self.cell = None
+        asked = ''  # a question, answered by the next line
         owner = {}  # plan named by the heading above, and by the line that introduces a list
         for n, t in joined_tags(lines):
             plan = {k for *_, k in self.named(simplify(t), 'plan')}
+            question, asked = asked, '' if t else asked
+            if core(t).endswith(('?', '？')) and '|' not in t:
+                asked = core(t)
             if heading := re.match(r'(#{1,6})\s', t):
                 level = len(heading[1])
                 owner = {k: v for k, v in owner.items() if isinstance(k, int) and k < level}
@@ -341,11 +346,12 @@ class Vocabulary:
                     owner[level] = min(plan)
                 continue
             item = re.match(r'(?:[-*+]|\d+[.)])\s', t)
+            only = self.names_only(t) if len(plan) == 1 else None
             if t and not item:
                 owner.pop('list', None)
-                if t.endswith(('：', ':')) and len(plan) == 1:
-                    owner['list'] = min(plan)
-            if t.startswith('|') or not re.search(r'\d|不限|无限|unlimited', simplify(t), re.I):
+            if only or t and not item and t.endswith(('：', ':')) and len(plan) == 1:
+                owner['list'] = min(plan)
+            if t.startswith('|') or not re.search(r'\d', words := simplify(t)) and not UNLIMITED.search(words):
                 continue
             above = owner.get('list') or next(
                 (owner[k] for k in sorted((k for k in owner if k != 'list'), reverse=True)), ''
@@ -357,15 +363,16 @@ class Vocabulary:
                     if re.search(r'\d', v) and k not in ('name', 'plan', 'title', 'tier'):
                         yield n, f'{label} · {k}', v, ''
             plain = re.sub(r'\]\([^)]*\)', ']', re.sub(r'<[^>]*>', ' ', t))
-            for piece in pieces(plain):
-                yield n, '', piece, above if not plan else ''
+            for i, piece in enumerate(pieces(plain)):
+                answer = question and not i and not self.named(simplify(piece), 'plan')
+                yield n, question if answer else '', piece, above if not plan else ''
 
     def claims(self, lines):
         """Every amount on the page that has both a topic and a plan."""
         out = []
         for n, context, holder, above in self.statements(lines):
             context, text = simplify(context), simplify(holder)
-            if '~~' in text:
+            if '~~' in text or of_the_past(text):
                 continue
             found = [(None, *x) for x in amounts(text)] + list(self.counts(text, context))
             for m in UNLIMITED.finditer(text):
@@ -385,8 +392,9 @@ class Vocabulary:
                     named_after = [k for start, _, k in self.named(text, 'topic') if start == b + after.end()]
                     topic = topic or (named_after[0] if named_after else self.nearest(text, a, 'topic'))
                     plan = self.nearest(text, a, 'plan') or above or None
-                if kind == 'month' and topic == 'backup':
-                    kind, code, value = 'ms', 'ms', value * MONTH
+                if kind == 'month' and (topic == 'backup' or self.own.get(topic) == 'ms'):
+                    years, months = divmod(value, 12)
+                    kind, code, value = 'ms', 'ms', years * YEAR + months * MONTH
                 if RATE.match(text[b:] if kind == 'money' else re.sub(r'^\s*[A-Za-z]+', '', text[b:])):
                     continue
                 if counted:
@@ -397,7 +405,7 @@ class Vocabulary:
                 elif kind == 'money':
                     if YEARLY.search(f'{context} {text}'):
                         continue
-                    monthly = re.search(PERIODS['月'], text, re.I)
+                    monthly = MONTHLY.search(text)
                     if topic not in (None, 'price') and not monthly:
                         continue
                     topic = 'price' if topic == 'price' or monthly else None

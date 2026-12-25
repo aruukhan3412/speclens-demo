@@ -9,7 +9,7 @@ from functools import lru_cache
 import doc_context
 from contracts import unit_of
 from documents import NUMBER, UNIT_WORD, clean, core
-from units import COUNTERS, CURRENCIES, FACTORS, WORDS, measure, money, multiplier
+from units import COUNTERS, CURRENCIES, FACTORS, WORDS, measure, money, multiplier, scale_for
 
 
 def row_key(text):
@@ -89,8 +89,8 @@ CHANGE = r'提升|提高|调整|增加|上调|下调|降低|降|扩大|改|变�
 
 
 PERIODS = dict(
-    秒=r'每秒|/\s*秒|/s(?:ec)?\b|per second',
-    分钟=r'每分钟|/\s*分钟|/min\b|per minute',
+    秒=r'每秒|/\s*秒|/\s*s(?:ec(?:ond)?)?\b|per second',
+    分钟=r'每分钟|/\s*分钟|/\s*min(?:ute)?\b|per minute',
     小时=r'每小时|/\s*小时|/h(?:r|our)?\b|per hour|hourly',
     天=r'每天|每日|/\s*[天日]|/day\b|per day|\ba day\b|daily',
     周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|per week|weekly',
@@ -118,7 +118,7 @@ BASIS = dict(
     服务器=r'每(?:台|个)?服务器|/\s*服务器|(?:per|each|/)\s*server\b',
     集群=r'每(?:个)?集群|/\s*集群|(?:per|each|/)\s*cluster\b',
     实例=r'每(?:个)?实例|/\s*实例|(?:per|each|/)\s*instance\b',
-    用户=r'每(?:个)?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
+    用户=r'每[个名位]?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
     项目=r'每(?:个)?项目|/\s*项目|(?:per|each|/)\s*project\b',
     合计=r'共享|共用|合计|总共|\b(?:shared|combined|in total)\b',
     团队=r'每(?:个)?(?:团队|组织)|/\s*(?:团队|组织)|(?:per|each|/)\s*(?:team|org(?:ani[sz]ation)?)\b',
@@ -173,6 +173,11 @@ def effective_date(text):
 
 def tense(text, a, b):
     """Whether the words tie this number to an earlier or a later time. The current value gives ''."""
+    return _tense(text, a, b, today())
+
+
+@lru_cache(maxsize=100000)
+def _tense(text, a, b, day):
     left = re.split(r'[。；;，,（(]|\.\s', text[:a])[-1]
     left = left[max([m.start() for m in NOW.finditer(left)] or [0]) :]
     right = re.split(r'[。；;，,（()）]|\.\s', text[b:])[0]
@@ -194,14 +199,14 @@ def tense(text, a, b):
         return 'past'
     whole = re.split(r'[。；;（(]|\.\s', text[:a])[-1]
     stamp = effective_date(whole)
-    if stamp and stamp > today():
+    if stamp and stamp > day:
         return stamp.isoformat()
     year = re.search(
         r'(20\d\d)\s*年[^。；，,]{0,10}(?:起|开始|后)|\b(?:starting|effective|from|as of)\b[^.;]{0,20}\b(20\d\d)\b',
         whole,
         re.I,
     )
-    if year and int(year[1] or year[2]) > today().year:
+    if year and int(year[1] or year[2]) > day.year:
         return (year[1] or year[2]) + ' 年起'
     return '未来' if SOON.search(left) else ''
 
@@ -299,12 +304,32 @@ def shift(line, text, a, b):
     return '；'.join(why)
 
 
-CN = dict(zip('零一二三四五六七八九', range(10)), 两=2, 十=10, 百=100)
+CN = dict(zip('零一二三四五六七八九', range(10)), 两=2, 十=10, 百=100, 千=1000, 万=10**4, 亿=10**8)
 
 
+_NOT_AFTER = r'(?<![第每近几数上零一二两三四五六七八九十百千万亿〇\d])'
 CN_NUMBER = re.compile(
-    r'(?<![第每近几数一二两三四五六七八九十百零])([一二两三四五六七八九十百零]+)(?=\s*(?:个月|小时|分钟|[天周年秒]|[KMGTP]i?B\b))'
+    _NOT_AFTER
+    + r'(?:([一二两三四五六七八九十百千万亿零]+)(?=\s*(?:个月|小时|分钟|[天周年秒]|[KMGTP]i?B\b))'
+    # "二十五名", "十万份". A lone "一个" is an article, and "二元" is a word.
+    r'|([二两三四五六七八九十]|[一二两三四五六七八九十百千万亿零]{2,})(?=\s*[个名位人次条项份台张席](?!月))'
+    r'|(十|[一二两三四五六七八九十百千万亿零]{2,})(?=\s*元))'
 )
+
+
+def chinese_number(text):
+    """二十五 -> 25, 十万 -> 100000. None for "三五" (some) and "二六" (part of a year)."""
+    if re.search(r'[一二两三四五六七八九]{2}', text):
+        return None
+    total = section = now = 0
+    for c in text:
+        if CN[c] >= 10**4:
+            total, section, now = (total + section + now or 1) * CN[c], 0, 0
+        elif CN[c] >= 10:
+            section, now = section + (now or 1) * CN[c], 0
+        else:
+            now = CN[c]
+    return total + section + now
 
 
 # "7 日" is a length of time; "9 月 7 日" and "7 日起" are dates.
@@ -324,16 +349,11 @@ HYPHEN = re.compile(rf'(?<=\d)-(?={LONG_UNIT})', re.I)
 def digits(text):
     """Write Chinese numerals in front of a unit as digits, so 七天 reads like 7 天."""
 
-    def value(t):
-        total = now = 0
-        for c in t:
-            if CN[c] >= 10:
-                total, now = total + (now or 1) * CN[c], 0
-            else:
-                now = CN[c]
-        return total + now
+    def value(m):
+        number = chinese_number(m[1] or m[2] or m[3])
+        return m[0] if number is None else f' {number} '
 
-    text = CN_NUMBER.sub(lambda m: f' {value(m[1])} ', text)
+    text = CN_NUMBER.sub(value, text)
     text = HYPHEN.sub(' ', ENGLISH_NUMBER.sub(lambda m: f'{ENGLISH[m[1].lower()]} ', text))
     text = HALF.sub(lambda m: '0.5 个' if m[0] == '半个' and text[m.end()] == '月' else '0.5 ', text)
     return DAYS.sub(r'\1 天', text)
@@ -366,7 +386,8 @@ def _same_kind(text, unit, line, cell):
         if re.search(r'第\s*$', before) or re.match(r'\s*[%‰]', after) and unit not in ('%', '‰'):
             continue
         if known:
-            ok = kind is not None and FACTORS[kind][0] == base
+            in_base, factor = scale_for(base, kind, Decimal(m[0].replace(',', ''))) if kind else ('', 1)
+            ok = in_base == base
         elif cash or base in CODES:
             ok = here_cash is not None and here_cash[0] == (cash[0] if cash else base)
             if not cash and not here_cash:  # a bare price column
@@ -383,7 +404,7 @@ def _same_kind(text, unit, line, cell):
         mine, theirs = plan_of(line, len(left), len(left) + 7), plan_of(text, m.start(), m.end())
         if mine and theirs and mine != theirs and not cell:
             continue  # in a table the heading names the plan
-        scale = FACTORS[kind][1] if known else times
+        scale = factor if known else times
         raw = here_cash[2] if here_cash else m[0] + (word.rstrip() or (' ' + found[1] if found else ''))
         if word and (counter := COUNTER.match(after[len(word) :])) and not here_cash:
             raw += counter[1]

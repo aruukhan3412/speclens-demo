@@ -73,7 +73,8 @@ MULTIPLIERS |= {
 }
 MULTIPLIERS |= {'bn': 10**9, 'B': 10**9, 'billion': 10**9}
 _names = lambda table: '|'.join(sorted(map(re.escape, table), key=len, reverse=True))
-MULTIPLIER = re.compile(rf'\s*({_names(MULTIPLIERS)})(?![A-Za-z]|米|克|字节|瓦)(?:\s*\+)?')
+# "20w 次" is informal for 20 万次. Without a Chinese word after it, w may be a watt or a week.
+MULTIPLIER = re.compile(rf'\s*({_names(MULTIPLIERS)}|[wW](?=\s*(?:{_names(COUNTERS)}|元|美元|块)))(?![A-Za-z]|米|克|字节|瓦)(?:\s*\+)?')
 MONEY_BEFORE = re.compile(
     r'(?<![A-Za-z])(' + _names(c for c in CURRENCIES if not re.search('[a-z]|[\u4e00-\u9fff]', c)) + r')\s*$'
 )
@@ -103,18 +104,26 @@ PLAN_NAMES = {x: k for k, v in PLANS.items() for x in v}
 def multiplier(after):
     """(scale, text) of the word that multiplies the number in front of `after`."""
     m = MULTIPLIER.match(after)
-    return (MULTIPLIERS[m[1]], m[0]) if m else (1, '')
+    return (MULTIPLIERS.get(m[1], 10**4), m[0]) if m else (1, '')
 
 
 def money(text, a, b):
     """(currency, scale, text as written) of the number at text[a:b], or None when it is not money."""
     scale, word = multiplier(text[b:])
     end = b + len(word)
-    after, before = MONEY_AFTER.match(text[end:]), MONEY_BEFORE.search(text[:a])
+    after, before = MONEY_AFTER.match(text[end:]), MONEY_BEFORE.search(text[max(0, a - 20) : a])
     if not after and not before:
         return None
     code = CURRENCIES[before[1]] if before else _by_name[after[1].casefold()]
     return code, scale, (before[1] if before else '') + text[a:end] + (after[0] if after else '')
+
+
+def scale_for(base, unit, value):
+    """(base, scale) of an amount found in a text. A year is 365 days when the rule counts days; a month has no fixed
+    length, and a number such as 2026 is a date."""
+    if base == 'ms' and unit == 'year' and value < 100:
+        return base, 365 * FACTORS['day'][1]
+    return FACTORS[unit]
 
 
 def measure(unit):
