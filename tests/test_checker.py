@@ -2,6 +2,7 @@
 from pathlib import Path
 import json,os,subprocess,sys,tempfile,unittest
 sys.path.insert(0,str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from cases import ALL,ROOT,fourth,db,disk,prepare,sync
 
 def run(edits,base=True,strict=False):

@@ -2,6 +2,7 @@
 import json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from cases import FIXTURE, ROOT, prepare, sync
 
 LINKS = {'rule-1': 'pro-storage', 'rule-3': 'pro-traffic', 'rule-5': 'pro-backup'}

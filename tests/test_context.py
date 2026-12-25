@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/speclens"))
 import doc_context
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from test_checker import run
 from cases import db, disk
 
