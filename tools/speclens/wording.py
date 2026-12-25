@@ -89,41 +89,41 @@ CHANGE = r'提升|提高|调整|增加|上调|下调|降低|降|扩大|改|变�
 
 
 PERIODS = dict(
-    秒=r'每秒|/\s*秒|/\s*s(?:ec(?:ond)?)?\b|per second',
-    分钟=r'每分钟|/\s*分钟|/\s*min(?:ute)?\b|per minute',
-    小时=r'每小时|/\s*小时|/h(?:r|our)?\b|per hour|hourly',
-    天=r'每天|每日|/\s*[天日]|/day\b|per day|\ba day\b|daily',
-    周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|per week|weekly',
-    月=r'每个?月|/\s*月|/mo(?:nth)?\b|per month|monthly|\ba month\b',
-    季度=r'每(?:个)?季度?|/\s*季度?|/quarter\b|per quarter|quarterly',
-    年=r'每年|/\s*年|/y(?:ea)?r\b|per year|yearly|annual',
+    秒=r'每秒|/\s*秒|/\s*s(?:ec(?:ond)?)?\b|(?:per|each|every) second\b',
+    分钟=r'每分钟|/\s*分钟|/\s*min(?:ute)?\b|(?:per|each|every) minute\b',
+    小时=r'每小时|/\s*小时|/h(?:r|our)?\b|(?:per|each|every) hour\b|hourly',
+    天=r'每天|每日|/\s*[天日]|/day\b|(?:per|each|every|a) day\b|daily',
+    周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|(?:per|each|every) week\b|weekly',
+    月=r'每个?月|/\s*月|/mo(?:nth)?\b|(?:per|each|every) month\b|monthly|\ba month\b',
+    季度=r'每(?:个)?季度?|/\s*季度?|/quarter\b|(?:per|each|every) quarter\b|quarterly',
+    年=r'每年|/\s*年|/y(?:ea)?r\b|(?:per|each|every) year\b|yearly|annual',
 )
 
 
 UPPER = re.compile(
-    r'[≤<＜]|最大|最多|最高|至多|不超过|(?:不能|不得|不可|不允许|无法)[^，。；]{0,6}?(?:超过|超出|多于|大于|高于)|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to|(?:cannot|can.t|may not|must not) exceed)\b',
+    r'[≤<＜]|最大|最多|最高|最长|至多|不超过|(?:不能|不得|不可|不允许|无法)[^，。；]{0,6}?(?:超过|超出|多于|大于|高于)|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to|(?:cannot|can.t|may not|must not) exceed)\b',
     re.I,
 )
 
 
 LOWER = re.compile(
-    r'\b(?:from|starting (?:at|from))\s*[$€£¥]?\s*#|#\s*(?:元|美元|次|个|人|名|位|项|条)\s*起(?![来始])|#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
+    r'\b(?:from|starting (?:at|from))\s*[$€£¥]?\s*#|#\s*(?:元|美元|次|个|人|名|位|项|条)\s*起(?![来始])|#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|最短|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
     re.I,
 )
 
 
 BASIS = dict(
-    工作区=r'每(?:个)?工作区|/\s*工作区|(?:per|each|/)\s*workspace\b',
-    设备=r'每(?:台|个)?设备|/\s*设备|(?:per|each|/)\s*device\b',
-    服务器=r'每(?:台|个)?服务器|/\s*服务器|(?:per|each|/)\s*server\b',
-    集群=r'每(?:个)?集群|/\s*集群|(?:per|each|/)\s*cluster\b',
-    实例=r'每(?:个)?实例|/\s*实例|(?:per|each|/)\s*instance\b',
-    用户=r'每[个名位]?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|/)\s*(?:user|member|seat|account)\b',
-    项目=r'每(?:个)?项目|/\s*项目|(?:per|each|/)\s*project\b',
+    工作区=r'每(?:个)?工作区|/\s*工作区|(?:per|each|every|/)\s*workspace\b',
+    设备=r'每(?:台|个)?设备|/\s*设备|(?:per|each|every|/)\s*device\b',
+    服务器=r'每(?:台|个)?服务器|/\s*服务器|(?:per|each|every|/)\s*server\b',
+    集群=r'每(?:个)?集群|/\s*集群|(?:per|each|every|/)\s*cluster\b',
+    实例=r'每(?:个)?实例|/\s*实例|(?:per|each|every|/)\s*instance\b',
+    用户=r'每[个名位]?(?:用户|人|成员|席位|账户|账号)|/\s*(?:用户|人|成员|席位|账户|账号)|(?:per|each|every|/)\s*(?:user|member|seat|account)\b',
+    项目=r'每(?:个)?项目|/\s*项目|(?:per|each|every|/)\s*project\b',
     合计=r'共享|共用|合计|总共|\b(?:shared|combined|in total)\b',
-    团队=r'每(?:个)?(?:团队|组织)|/\s*(?:团队|组织)|(?:per|each|/)\s*(?:team|org(?:ani[sz]ation)?)\b',
-    地区=r'每(?:个)?(?:地区|区域)|/\s*(?:地区|区域)|(?:per|each|/)\s*region\b',
-    分支=r'每(?:个)?分支|/\s*分支|(?:per|each|/)\s*branch\b',
+    团队=r'每(?:个)?(?:团队|组织)|/\s*(?:团队|组织)|(?:per|each|every|/)\s*(?:team|org(?:ani[sz]ation)?)\b',
+    地区=r'每(?:个)?(?:地区|区域)|/\s*(?:地区|区域)|(?:per|each|every|/)\s*region\b',
+    分支=r'每(?:个)?分支|/\s*分支|(?:per|each|every|/)\s*branch\b',
 )
 
 
@@ -148,10 +148,22 @@ DENY = re.compile(
 )
 
 
+MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split()
+_MONTH = rf'(?:{"|".join(MONTHS)})[a-z]*\.?'
+DATE = (
+    r'(?:20\d{2}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日|20\d{2}-\d{2}-\d{2}(?!\d)'
+    rf'|{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+20\d{{2}}\b|\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH},?\s+20\d{{2}}\b)'
+)
 # Only dates attached to an effective-time phrase govern a nearby claim.
 EFFECTIVE = re.compile(
-    r'(?:自|从|将于|于|(?=20\d\d\s*年[^。]{1,14}日起)|\b(?:effective(?: on)?|starting|from|as of)\s+)'
-    r'\s*(20\d{2})(?:\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日|-(\d{2})-(\d{2}))(?!\d)',
+    rf'(?:自|从|将于|于|(?=20\d\d\s*年[^。]{{1,14}}日起)|\b(?:effective(?: on)?|starting|beginning|from|as of|on)\s+)\s*({DATE})',
+    re.I,
+)
+# "60 天，2031 年 1 月 1 日起生效": the date follows the amount and is the next number after it.
+EFFECTIVE_AFTER = re.compile(
+    r'^[^\d。；;]{0,40}?(?:'
+    rf'({DATE})\s*(?:起|开始|后)?\s*(?:正式)?(?:生效|执行|实施|施行|起|开始)'
+    rf'|(?:自|从|将?于|\b(?:effective(?: on)?|starting|beginning|from|as of|on))\s*({DATE}))',
     re.I,
 )
 
@@ -160,15 +172,23 @@ def today():
     return date.today()
 
 
-def effective_date(text):
-    matches = list(EFFECTIVE.finditer(text))
-    if not matches:
-        return None
-    year, month, day, iso_month, iso_day = matches[-1].groups()
+def as_date(text):
+    numbers = [int(x) for x in re.findall(r'\d+', text)]
+    if name := re.search(r'[a-z]{3}', re.sub(r'\d(?:st|nd|rd|th)', '', text), re.I):
+        day, year = numbers
+        numbers = [year, MONTHS.index(name[0].lower()) + 1, day]
     try:
-        return date(int(year), int(month or iso_month), int(day or iso_day))
+        return date(*numbers)
     except ValueError:
         return None
+
+
+def effective_date(text, after=''):
+    """The date from which an amount applies, when it is written before the amount, or else right after it."""
+    if matches := EFFECTIVE.findall(text):
+        return as_date(matches[-1])
+    m = EFFECTIVE_AFTER.match(after)
+    return as_date(m[1] or m[2]) if m else None
 
 
 def tense(text, a, b):
@@ -198,7 +218,7 @@ def _tense(text, a, b, day):
     if PAST.search(left) or re.match(r'\s*\S{0,12}\s*(?:previously|before)\b', right):
         return 'past'
     whole = re.split(r'[。；;（(]|\.\s', text[:a])[-1]
-    stamp = effective_date(whole)
+    stamp = effective_date(whole, text[b:])
     if stamp and stamp > day:
         return stamp.isoformat()
     year = re.search(
@@ -222,6 +242,11 @@ FORBID = re.compile(
 )
 
 
+# "14 天内" and "14 天后" are opposite conditions.
+WITHIN = re.compile(r'\bwithin\b[^,.;#]{0,12}#|#\s*(?:[个\w]{0,4}?)\s*(?:以内|之内|内(?!存|容|部))', re.I)
+LATER = re.compile(r'\b(?:after|beyond)\b[^,.;#]{0,12}#|#\s*(?:[个\w]{0,4}?)\s*(?:之后|以后|后)', re.I)
+
+
 def untag(text):
     """Blank out HTML and MDX tags, so that their angle brackets are not read as "less than". Positions stay the same."""
     return TAG.sub(lambda m: ' ' * len(m[0]), text) if '<' in text else text
@@ -242,6 +267,8 @@ def sense(text, a, b):
         period=find(own) or find(text),
         upper=bool(UPPER.search(own)),
         lower=bool(LOWER.search(own)),
+        within=bool(WITHIN.search(own)),
+        later=bool(LATER.search(own)),
         deny=bool(DENY.search(own) or FORBID.search(own) or doc_context.expired(whole) or '暂不提供' in whole),
     )
 
@@ -297,6 +324,8 @@ def shift(line, text, a, b):
         why.append('约束由上限变为下限' if old['upper'] else '新增下限约束')
     if new['upper'] and not old['upper']:
         why.append('约束由下限变为上限' if old['lower'] else '新增上限约束')
+    if old['within'] and new['later'] or old['later'] and new['within']:
+        why.append('期限由“之内”变为“之后”' if new['later'] else '期限由“之后”变为“之内”')
     if new['span'] and not old['span']:
         why.append('由单一数值变为区间')
     if new['limits'] - old['limits']:
@@ -309,8 +338,7 @@ CN = dict(zip('零一二三四五六七八九', range(10)), 两=2, 十=10, 百=1
 
 _NOT_AFTER = r'(?<![第每近几数上零一二两三四五六七八九十百千万亿〇\d])'
 CN_NUMBER = re.compile(
-    _NOT_AFTER
-    + r'(?:([一二两三四五六七八九十百千万亿零]+)(?=\s*(?:个月|小时|分钟|[天周年秒]|[KMGTP]i?B\b))'
+    _NOT_AFTER + r'(?:([一二两三四五六七八九十百千万亿零]+)(?=\s*(?:个月|小时|分钟|[天周年秒]|[KMGTP]i?B\b))'
     # "二十五名", "十万份". A lone "一个" is an article, and "二元" is a word.
     r'|([二两三四五六七八九十]|[一二两三四五六七八九十百千万亿零]{2,})(?=\s*[个名位人次条项份台张席](?!月))'
     r'|(十|[一二两三四五六七八九十百千万亿零]{2,})(?=\s*元))'
@@ -340,9 +368,12 @@ ENGLISH = dict(zip('two three four five six seven eight nine ten eleven twelve'.
 ENGLISH |= dict(fourteen=14, fifteen=15, twenty=20, thirty=30, forty=40, fifty=50, sixty=60, ninety=90)
 LONG_UNIT = r'(?:second|minute|hour|day|week|month|year|(?:kilo|mega|giga|tera|peta)byte|[KMGTP]i?B)s?\b'
 ENGLISH_NUMBER = re.compile(
-    rf'(?<![A-Za-z-])({"|".join(ENGLISH)})(?:[\s-]+(?={LONG_UNIT})|\s+(?=[a-z]{{3,}}s\b))', re.I
+    rf'(?<![A-Za-z-])(one(?=[\s-]+{LONG_UNIT})|{"|".join(ENGLISH)})(?:[\s-]+(?={LONG_UNIT})|\s+(?=[a-z]{{3,}}s\b))',
+    re.I,
 )
 HALF = re.compile(rf'\bhalf an? (?={LONG_UNIT})|半(?=(?:天|年|小时))|半个(?=(?:月|小时))', re.I)
+# "一年半", "两个半月"; not "半价"
+AND_HALF = re.compile(r'(\d+|一)\s*(?:(年|天|周|小时)半(?![价数])|个半(?=月|小时))')
 HYPHEN = re.compile(rf'(?<=\d)-(?={LONG_UNIT})', re.I)
 
 
@@ -354,8 +385,9 @@ def digits(text):
         return m[0] if number is None else f' {number} '
 
     text = CN_NUMBER.sub(value, text)
-    text = HYPHEN.sub(' ', ENGLISH_NUMBER.sub(lambda m: f'{ENGLISH[m[1].lower()]} ', text))
+    text = HYPHEN.sub(' ', ENGLISH_NUMBER.sub(lambda m: f'{ENGLISH.get(m[1].lower(), 1)} ', text))
     text = HALF.sub(lambda m: '0.5 个' if m[0] == '半个' and text[m.end()] == '月' else '0.5 ', text)
+    text = AND_HALF.sub(lambda m: f'{m[1].replace("一", "1")}.5 {m[2] or "个"}', text)
     return DAYS.sub(r'\1 天', text)
 
 
@@ -397,6 +429,8 @@ def _same_kind(text, unit, line, cell):
             # The word after the number says what is counted: "10 snapshots", "16 CU".
             near = words_of(after[len(word) :][:40])[:3]
             ok = not found and not here_cash and (bool(noun) and noun[0] in near or bool(near) and near[0] in noun)
+        if unit in ('%', '‰'):
+            ok = after.lstrip().startswith(unit)
         if not ok:
             continue
         here = around(text, m.start(), m.end())

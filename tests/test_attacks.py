@@ -112,6 +112,8 @@ class Attacks(unittest.TestCase):
             sentence='专业版磁盘 64 TB ' * 100000,
             comments='<!--' * 300000,
             digits='1' * 1500000,
+            many='\n\n'.join(f'企业版支持 {i} TB 存储空间，升级后约 {i} 分钟生效。' for i in range(8000)),
+            wrapped='表单可以导出 300 行\n' * 3000,
         ).items():
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / 'p'

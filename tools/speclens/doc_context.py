@@ -107,7 +107,7 @@ def topics(text):
 # "自 2031 年 1 月 1 日起，上限调整为 …" dates everything that follows in the sentence.
 DATED = re.compile(
     r'(?:20\d\d\s*年|20\d\d-\d\d-\d\d)[^，,]{0,12}(?:起|开始|后)$|'
-    r'^(?:effective|starting|from|as of|beginning)\b[^，,]{0,12}\b20\d\d(?:-\d\d-\d\d)?$',
+    r'^(?:effective|starting|from|as of|beginning)\b[^，]{0,20}\b20\d\d(?:-\d\d-\d\d)?$',
     re.I,
 )
 
@@ -118,7 +118,7 @@ def statements(raw, scope):
         if EXAMPLE.match(sentence.strip()) or '示例' in sentence.replace('并非示例', ''):
             continue
         subject = plan = dated = ''
-        for part in re.split(r'[；;]|[，,](?!\d|\s*(?:每|按|per\b|仅限|只限|仅适用))', sentence):
+        for part in re.split(r'[；;]|[，,](?!\d|\s*(?:20\d\d\b|每|按|per\b|仅限|只限|仅适用))', sentence):
             part = part.strip()
             if not part or part.startswith('~~'):
                 continue

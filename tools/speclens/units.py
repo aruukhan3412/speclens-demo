@@ -74,7 +74,9 @@ MULTIPLIERS |= {
 MULTIPLIERS |= {'bn': 10**9, 'B': 10**9, 'billion': 10**9}
 _names = lambda table: '|'.join(sorted(map(re.escape, table), key=len, reverse=True))
 # "20w 次" is informal for 20 万次. Without a Chinese word after it, w may be a watt or a week.
-MULTIPLIER = re.compile(rf'\s*({_names(MULTIPLIERS)}|[wW](?=\s*(?:{_names(COUNTERS)}|元|美元|块)))(?![A-Za-z]|米|克|字节|瓦)(?:\s*\+)?')
+MULTIPLIER = re.compile(
+    rf'\s*({_names(MULTIPLIERS)}|[wW](?=\s*(?:{_names(COUNTERS)}|元|美元|块)))(?![A-Za-z]|米|克|字节|瓦)(?:\s*\+)?'
+)
 MONEY_BEFORE = re.compile(
     r'(?<![A-Za-z])(' + _names(c for c in CURRENCIES if not re.search('[a-z]|[\u4e00-\u9fff]', c)) + r')\s*$'
 )
@@ -121,7 +123,9 @@ def money(text, a, b):
 def scale_for(base, unit, value):
     """(base, scale) of an amount found in a text. A year is 365 days when the rule counts days; a month has no fixed
     length, and a number such as 2026 is a date."""
-    if base == 'ms' and unit == 'year' and value < 100:
+    if unit == 'year' and value >= 1000:
+        return None, 1
+    if base == 'ms' and unit == 'year':
         return base, 365 * FACTORS['day'][1]
     return FACTORS[unit]
 

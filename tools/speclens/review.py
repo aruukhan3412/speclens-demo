@@ -229,7 +229,7 @@ def context_changes(prev, cur, page, strict):
                     if not relation:
                         continue
                     prefix = text[: m.start()]
-                    stamp = effective_date(prefix)
+                    stamp = effective_date(prefix, text[m.end() :])
                     # Keep an announcement that names only the year, without inventing a month or day.
                     year = re.search(r'(?:将于|自|从)\s*(20\d{2})\s*年', prefix)
                     if not stamp and year and int(year[1]) > today().year:
@@ -532,7 +532,13 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
     active = [r for r in rows if r['current'] and r['id'] in rules]
     words = mentions.Vocabulary(rules, config['plans'])
     registered = [h for r in active for h in r['current']['evidence']]
-    owned = [(r['id'], h) for r in active if r['current']['state'] == 'match' for h in r['current']['evidence'] if 'line' in h]
+    owned = [
+        (r['id'], h)
+        for r in active
+        if r['current']['state'] == 'match'
+        for h in r['current']['evidence']
+        if 'line' in h
+    ]
     out = []
     for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
