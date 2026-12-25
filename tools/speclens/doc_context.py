@@ -104,15 +104,26 @@ def topics(text):
     return {p for p in TOPICS if re.search(p, text, re.I)}
 
 
+# "自 2031 年 1 月 1 日起，上限调整为 …" dates everything that follows in the sentence.
+DATED = re.compile(
+    r'(?:20\d\d\s*年|20\d\d-\d\d-\d\d)[^，,]{0,12}(?:起|开始|后)$|'
+    r'^(?:effective|starting|from|as of|beginning)\b[^，]{0,20}\b20\d\d(?:-\d\d-\d\d)?$',
+    re.I,
+)
+
+
 def statements(raw, scope):
-    """Only inherit the topic/plan inside one coordinated sentence."""
+    """Only inherit the topic, plan and starting date inside one coordinated sentence."""
     for sentence in SENTENCE.split(raw.lstrip('> ')):
         if EXAMPLE.match(sentence.strip()) or '示例' in sentence.replace('并非示例', ''):
             continue
-        subject = plan = ''
-        for part in re.split(r'[；;]|[，,](?!\d|\s*(?:每|按|per\b|仅限|只限|仅适用))', sentence):
+        subject = plan = dated = ''
+        for part in re.split(r'[；;]|[，,](?!\d|\s*(?:20\d\d\b|每|按|per\b|仅限|只限|仅适用))', sentence):
             part = part.strip()
             if not part or part.startswith('~~'):
+                continue
+            if DATED.search(part):
+                dated = part + '，'
                 continue
             if topics(part):
                 subject = part
@@ -121,7 +132,7 @@ def statements(raw, scope):
             if NON_POLICY.search(part.replace('并非示例', '')) and not expired(part):
                 continue
             if re.search(r'仅适用|不适用|only applies', part, re.I):
-                yield part
+                yield dated + part
                 continue
             if subject and topics(scope) and not topics(subject) & topics(scope):
                 continue
@@ -131,7 +142,7 @@ def statements(raw, scope):
                 names = ' '.join(PLAN.findall(plan))
                 if not relevant(scope, names):
                     continue
-            yield part
+            yield dated + part
 
 
 def policy_expiry(text):

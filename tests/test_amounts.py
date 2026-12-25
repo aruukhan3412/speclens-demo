@@ -173,6 +173,149 @@ class Amounts(Case):
                 self.assertEqual(len(self.compare(files, {'docs/z.md': text + '\n'}, [rule])[1]), expected)
 
 
+class Wording(Case):
+    """Phrases that were once missed, or wrongly stopped."""
+
+    def judge(self, line, unit, value, blocked=(), allowed=()):
+        files = {f'docs/{n}.md': line.replace('{value}', value) + '\n' for n in 'xy'}
+        rule = dict(id='r', scope='额度', sources=[dict(file=f, line=line, unit=unit) for f in files])
+        for texts, expected in ((blocked, True), (allowed, False)):
+            for text in texts:
+                with self.subTest(text=text):
+                    row, _ = self.compare(files, {'docs/x.md': text + '\n'}, [rule])
+                    self.assertEqual(docs_ci.failing(row), expected)
+
+    def test_change_of_meaning(self):
+        self.judge(
+            'Pro has 5 TB of traffic every month and {value} GB of disk every month',
+            'GB',
+            '10',
+            ['Pro has 5 TB of traffic every year and 10 GB of disk every year'],
+            ['Pro has 5 TB of traffic each month and 10 GB of disk per month'],
+        )
+        self.judge(
+            '专业版最短合同期为 {value} 个月', '个月', '12', ['专业版最长合同期为 12 个月', '专业版最短合同期为一年半']
+        )
+        self.judge(
+            'Pro has a term of {value} months',
+            'months',
+            '12',
+            ['Pro has a term of 2 years'],
+            ['Pro has a term of one year'],
+        )
+        self.judge('购买后 {value} 天内可以退款', '天', '14', ['购买后 14 天后可以退款'], ['购买后两周内可以退款'])
+        self.judge(
+            'Refunds are possible within {value} days of purchase',
+            'days',
+            '14',
+            ['Refunds are possible after 14 days of purchase'],
+        )
+        self.judge('专业版提供 {value} GB 存储空间', 'GB', '500', ['专业版每名成员提供 500 GB 存储空间'])
+
+    def test_equal_amounts_in_other_words(self):
+        self.judge(
+            '专业版每月回收 {value} 份答卷',
+            '份',
+            '100000',
+            ['专业版每月回收一万份答卷'],
+            ['专业版每月回收十万份答卷', '专业版每月回收 10w 份答卷'],
+        )
+        self.judge('专业版最多 {value} 名成员', '名', '25', ['专业版最多二十名成员'], ['专业版最多二十五名成员'])
+        self.judge('数据保留 {value} 天', '天', '365', ['数据保留 2 年', '数据保留 1 个月'], ['数据保留 1 年'])
+        self.judge(
+            'API accepts {value} requests per minute',
+            'requests',
+            '600',
+            ['API accepts 600 requests/second'],
+            ['API accepts 600 requests/minute'],
+        )
+        self.judge('Uptime target: {value}%', '%', '99.9', ['Uptime target: 99.5 %'], ['Uptime target: 99.90 %'])
+
+    def test_date_of_a_nearby_change(self):
+        line = '专业版提供 {value} GB 存储空间'
+        sentence = '专业版提供 500 GB 存储空间。'
+        self.judge(
+            line,
+            'GB',
+            '500',
+            [
+                sentence + '自 2025 年 3 月 1 日起，存储上限调整为 800 GB。',
+                sentence + '该上限已调整为 800 GB，2025 年 3 月 1 日起生效。',
+                sentence + '该上限现为 800 GB。',
+            ],
+            [
+                sentence + '自 2091 年 1 月 1 日起，存储上限调整为 800 GB。',
+                sentence + '该上限将调整为 800 GB，2091 年 1 月 1 日起生效。',
+                sentence + ' Starting January 1, 2091, this limit changes to 800 GB.',
+            ],
+        )
+        self.judge('最短合同期为 {value} 个月', '个月', '12', allowed=['自 2025 年 3 月 1 日起，最短合同期为 12 个月'])
+
+    def test_statements_on_new_pages(self):
+        files = {f'docs/{n}.md': '专业版提供 500 GB 存储空间，最多 25 名成员\n' for n in 'xy'}
+        rules = [
+            dict(
+                id='a',
+                scope='存储空间 · 专业版',
+                sources=[
+                    dict(file=f, line='专业版提供 {value} GB 存储空间，最多 {_} 名成员', unit='GB') for f in files
+                ],
+            ),
+            dict(
+                id='b',
+                scope='成员 · 专业版',
+                sources=[
+                    dict(file=f, line='专业版提供 {_} GB 存储空间，最多 {value} 名成员', unit='名') for f in files
+                ],
+            ),
+        ]
+        for text, expected in [
+            ('- 专业版\n  - 存储空间 300 GB\n', {'a'}),
+            ('**专业版**\n\n- 300 GB 存储空间\n- 40 名成员\n', {'a', 'b'}),
+            ('### 专业版最多能邀请多少成员？\n\n50 名。\n', {'b'}),
+            ('**专业版的存储空间有多大？**\n\n500 GB。\n', set()),
+            ('<TabItem label="Pro">\n\n- Storage: 300 GB\n\n</TabItem>\n', {'a'}),
+            ('专业版的存储空间没有上限。\n', {'a'}),
+            ('Pro has no storage limit.\n', {'a'}),
+            ('2023 年时专业版提供 200 GB 存储空间。\n', set()),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual({h['id'] for h in self.compare(files, {'docs/z.md': text}, rules)[1]}, expected)
+        self.assertTrue(self.compare(files, {'docs/z.markdown': '专业版提供 300 GB 存储空间\n'}, rules)[1])
+
+    def test_title_names_the_measure_and_the_plan(self):
+        """No `terms` and no `plans`: the title "席位 · 启动版" is enough."""
+        files = {f'docs/{n}.md': '启动版最多 10 个席位\n' for n in 'xy'}
+        rule = dict(
+            id='r',
+            scope='席位 · 启动版',
+            sources=[dict(file=f, line='启动版最多 {value} 个席位', unit='个') for f in files],
+        )
+        for text, expected in [
+            ('席位：启动版最多可以加 9 个成员席位。', 1),
+            ('启动版可以添加 9 个席位。', 1),
+            ('启动版最多可以加 10 个成员席位。', 0),
+            ('旗舰版可以添加 90 个席位。', 0),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(len(self.compare(files, {'docs/z.md': text + '\n'}, [rule])[1]), expected)
+
+    def test_registered_plan_name_that_is_also_a_known_one(self):
+        files = {f'docs/{n}.md': 'Business includes 5 TB of storage\n' for n in 'xy'}
+        rule = dict(
+            id='r',
+            scope='Storage · Business',
+            sources=[dict(file=f, line='Business includes {value} TB of storage', unit='TB') for f in files],
+        )
+        _, hints = self.compare(
+            files,
+            {'docs/z.md': 'The Business plan gives you 8 TB of storage.\n'},
+            [rule],
+            plans={'business': ['Business', '商务版']},
+        )
+        self.assertEqual(len(hints), 1)
+
+
 class SourceFiles(Case):
     CODE = (
         "const free = {\n  size: '1 TB',\n}\n// size: '99 TB',\n/* size: '98 TB',\n   size: '97 TB', */\n"

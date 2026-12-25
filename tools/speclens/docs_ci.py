@@ -115,7 +115,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.6.1'
+VERSION = '1.6.2'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -172,11 +172,11 @@ def pictures(root, files):
     return count
 
 
-def write_reports(out, rows, maybe, info, quiet, message, details, notices, held, reason):
+def write_reports(out, rows, maybe, info, quiet, message, details, notices, held, reason, unclear=()):
     out.mkdir(parents=True)
     dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)
     (out / 'report.md').write_text(message, encoding='utf8')
-    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices, held, reason), encoding='utf8')
+    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices, held, reason, unclear), encoding='utf8')
     (out / 'report.json').write_text(dump(rows), encoding='utf8')
     (out / 'coverage.json').write_text(dump(details), encoding='utf8')
 
@@ -226,7 +226,7 @@ def main():
             skipped=[dict(file=a, reason=b) for a, b in skipped],
             reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
         )
-        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded], held, reason)
+        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded], held, reason, unclear)
         if args.summary:
             with args.summary.open('a', encoding='utf8') as f:
                 f.write(message)
@@ -235,7 +235,7 @@ def main():
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             print('\n'.join(annotations(rows, maybe, quiet, held, reason)))
         return int((any(map(failing, rows)) or bool(held)) and not quiet)
-    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError) as exc:
         print('SpecLens configuration/input error:', type(exc).__name__, exc, file=sys.stderr)
         return 2
     except Exception:  # exit code 1 means "documents disagree"; a crash must never look like that

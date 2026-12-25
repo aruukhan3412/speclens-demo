@@ -13,7 +13,7 @@ import policy
 from contracts import contracts, policies, settings, templates, unit_of
 from documents import CODE, DOCS, NUMBER, UNIT_WORD, cells_of, clean, core, headings, paragraphs, pieces, read, visible
 from facts import check, value_key, with_columns
-from units import CURRENCIES, FACTORS, WORDS, fingerprint, money, multiplier
+from units import COUNTERS, CURRENCIES, FACTORS, WORDS, fingerprint, money, multiplier, scale_for
 from wording import (
     BASIS,
     CHANGE,
@@ -41,7 +41,7 @@ def added(old, new):
     split = lambda t: [t] if t.startswith('|') else pieces(t)
     before = {core(digits(p)) for _, t in visible(old) for p in split(t)}
     before |= {core(p) for _, t in paragraphs(list(visible(old))) for p in split(t)}
-    out = {}
+    out, near = {}, {}  # near: line number -> sentences found on it
     raw = list(visible(new))
     for n, t in paragraphs(raw) + raw:
         for p in split(t):
@@ -49,9 +49,10 @@ def added(old, new):
             if (
                 re.search(r'\d', p)
                 and core(p) not in before
-                and not any(core(p) in core(q) and m <= n <= m + 9 for m, q in out.values())
+                and not any(core(p) in q for m in range(n - 9, n + 1) for q in near.get(m, ()))
             ):
                 out[n, core(p)] = (n, p)
+                near.setdefault(n, set()).add(core(p))
     return sorted(out.values())
 
 
@@ -189,15 +190,18 @@ def context_amount(text, match, hit):
         amount *= cash[1]
     elif hit['unit'] in {base for base, _ in FACTORS.values()}:
         unit = UNIT_WORD.match(after)
-        base, scale = FACTORS[WORDS.get(unit[1], unit[1])] if unit else (None, 1)
+        base, scale = scale_for(hit['unit'], WORDS.get(unit[1], unit[1]), amount) if unit else (None, 1)
         if base != hit['unit']:
             return None
         amount *= scale
     else:
         # A count is about the same thing only when the same word follows it.
         scale, word = multiplier(after)
-        noun = words_of(hit.get('noun', ''))[:1]
-        if cash or not noun or noun[0] not in words_of(after[len(word) :][:20])[:2]:
+        rest, own = after[len(word) :].lstrip(), hit.get('noun', '').lstrip()
+        noun = words_of(own)[:1]
+        # "5 万份" after "10 万份答卷": the counter alone, and nothing after it that names another thing.
+        bare = rest[:1] in COUNTERS and rest[:1] == own[:1] and not re.match(r'[\w]', rest[1:])
+        if cash or not bare and (not noun or noun[0] not in words_of(rest[:20])[:2]):
             return None
         amount *= scale
     return 'equivalent' if amount == value_key(hit) else 'different'
@@ -225,7 +229,7 @@ def context_changes(prev, cur, page, strict):
                     if not relation:
                         continue
                     prefix = text[: m.start()]
-                    stamp = effective_date(prefix)
+                    stamp = effective_date(prefix, text[m.end() :])
                     # Keep an announcement that names only the year, without inventing a month or day.
                     year = re.search(r'(?:将于|自|从)\s*(20\d{2})\s*年', prefix)
                     if not stamp and year and int(year[1]) > today().year:
@@ -528,7 +532,13 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
     active = [r for r in rows if r['current'] and r['id'] in rules]
     words = mentions.Vocabulary(rules, config['plans'])
     registered = [h for r in active for h in r['current']['evidence']]
-    owned = [(r['id'], h) for r in active if r['current']['state'] == 'match' for h in r['current']['evidence'] if 'line' in h]
+    owned = [
+        (r['id'], h)
+        for r in active
+        if r['current']['state'] == 'match'
+        for h in r['current']['evidence']
+        if 'line' in h
+    ]
     out = []
     for p in doc_files(root, rules, config['scan']):
         name = p.relative_to(root).as_posix()
@@ -562,11 +572,8 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
         first_seen = {n for n, _ in fresh}
         heads = headings(lines)
         page_claims = words.claims(lines)
-        before = (
-            {(c['topic'], c['plan'], c['value'], c['excerpt']) for c in words.claims(list(visible(old)))}
-            if old
-            else set()
-        )
+        old_claims = page_claims if new == old else words.claims(list(visible(old))) if old else ()
+        before = {(c['topic'], c['plan'], c['value'], c['excerpt']) for c in old_claims}
         written = {(n, core(t)) for n, t in nearby.sentences(lines)}
         said = {core(t) for _, t in nearby.sentences(list(visible(old)))} if old else set()
         written = {(n, x) for n, x in written if x not in said}

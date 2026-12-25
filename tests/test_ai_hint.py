@@ -47,7 +47,7 @@ class Hints(unittest.TestCase):
     def run_it(self, hints=(), key=KEY, stop='stop', error=None, old=(), pr=True, blank=0, code=0):
         self.calls = []
 
-        def send(url, body, headers, method='POST', tries=3):
+        def send(url, body, headers, method='POST', tries=3, until=None):
             self.calls.append((method, url, body, headers))
             if 'deepseek' in url:
                 if error:
@@ -220,6 +220,27 @@ class Hints(unittest.TestCase):
         self.write('docs/faq.md', FAQ, self.base)
         self.assertIn('这次改动的文档太长', self.run_it([]))
         self.assertEqual((self.asked(), [c[0] for c in self.posted()]), ([], ['POST']))
+
+    def test_a_service_that_only_keeps_the_line_open_is_given_up(self):
+        class Slow:
+            __enter__ = lambda self: self
+            __exit__ = lambda self, *_: None
+
+            def read1(self, _):
+                now[0] += 60
+                return b'\n'
+
+        now = [0]
+        with (
+            mock.patch.object(ai_hint.urllib.request, 'urlopen', lambda *_, **__: Slow()),
+            mock.patch.object(ai_hint.time, 'monotonic', lambda: now[0]),
+            self.assertRaisesRegex(ai_hint.Unfinished, '超时'),
+        ):
+            ai_hint.ask('x', KEY, 'm')
+        self.assertLess(now[0], 1200)  # the time limit of the workflow
+
+    def test_a_file_name_cannot_leave_its_code_span(self):
+        self.assertEqual(ai_hint.code('docs/a\n\n@someone `x`.md'), "`docs/a @someone 'x'.md`")
 
     def test_changed_pages_are_sent_first_when_there_is_too_much(self):
         docs = {'a.md': 'x' * 60, 'b.md': 'y' * 60}
