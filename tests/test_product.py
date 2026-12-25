@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from cases import FIXTURE, ROOT, prepare
 from test_context import after, note
 from test_checker import run

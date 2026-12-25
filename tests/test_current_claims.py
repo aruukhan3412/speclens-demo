@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
 from cases import ROOT, db, disk, prepare
 from test_policy import LINKS, TABLE, run
 sys.path.insert(0, str(ROOT/'tools/speclens'))

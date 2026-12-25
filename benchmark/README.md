@@ -15,6 +15,8 @@ python ../benchmark/replay.py ../benchmark/rules-h2.json c072c616 f08a8651 h2.js
 python ../benchmark/inject.py col_rules-h2.json work_h2
 ```
 
+`col_rules-h1.json` 和 `col_rules-h2.json` 不在仓库中：它们由上一行的 `replay.py` 生成，在原规则上补充了表格列名。请按顺序运行。
+
 | 文件 | 说明 |
 | --- | --- |
 | `rules-h1.json`、`rules-h2.json` | 两段历史的规则，由人工与 AI 共同选定，仅涵盖价格、额度与期限 |
