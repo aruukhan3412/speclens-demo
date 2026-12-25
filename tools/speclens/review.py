@@ -623,6 +623,7 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
 def guarded_changes(root, base):
     """Files that decide what is checked. A change to them deserves a look even when every number agrees."""
     names = {'.github/workflows/speclens.yml', '.github/CODEOWNERS', 'CODEOWNERS'}
+    names |= {'.github/workflows/ai-hint.yml', 'tools/ai_hint/ai_hint.py'}
     for side in (root, base):
         names |= {p.relative_to(side).as_posix() for p in (side / 'tools/speclens').glob('*.py')}
     data = lambda p: p.read_bytes() if p.is_file() else None
@@ -644,11 +645,33 @@ def loosened(root, base):
             out.append(f'规则 {k} 的标题或 terms 有改动，全文扫描的对象随之改变：{old["scope"]} → {rule["scope"]}')
     if now['variables'] != before['variables']:
         out.append('variables 有改动，文档中引用的数值来源随之改变')
-    out += [f'plans 移除：{x}' for x in before['plans'] if x not in now['plans']]
+    for plan, names in before['plans'].items():
+        if gone := [x for x in names if x not in now['plans'].get(plan, [])]:
+            out.append(f'plans 移除：{plan}（{"、".join(gone)}）')
+    return out + lowered(now, before)
+
+
+def lowered(now, before):
+    """The mode decides what stops a merge, so lowering it can switch off every rule at once."""
     rank = dict(strict=2, standard=1, trial=0)
-    if rank[now['mode']] < rank[before['mode']]:
-        out.append(f'mode 由 {before["mode"]} 改为 {now["mode"]}')
-    return out
+    if rank[now['mode']] >= rank[before['mode']]:
+        return []
+    effect = '，合并后不再阻止任何错误' if now['mode'] == 'trial' else ''
+    return [f'mode 由 {before["mode"]} 改为 {now["mode"]}{effect}']
+
+
+SETTINGS = '检查设置'  # used in `approvals`; a rule id is ASCII, so the two never clash
+
+
+def unconfirmed(root, base, weaker, guarded):
+    """Changes to the check itself that stop the merge until this change gives a reason.
+    Always a lower mode; in strict mode everything that weakens or alters the check."""
+    if fresh_approvals(root, base).get(SETTINGS):
+        return []
+    before = settings(base)
+    if before['mode'] == 'strict':
+        return [*weaker, *(f'检查程序或流程有改动：{x}' for x in guarded)]
+    return lowered(settings(root), before)
 
 
 def stale_ignores(root):

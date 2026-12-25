@@ -1,6 +1,7 @@
 """Ask DeepSeek for contradictions that the rules do not cover, and post them as hints.
 
-This never blocks a merge: every outcome exits 0. The rule check in tools/speclens decides.
+This never blocks a merge, because the check is not required. The rule check in tools/speclens decides.
+Exit code 1 means that readers could not be told the result: the comment was not written.
 Standard library only. The key is read from DEEPSEEK_API_KEY and is never printed."""
 
 import argparse
@@ -350,7 +351,8 @@ def main():
             # A skipped run only replaces an old comment, so that it cannot be mistaken for this push.
             comment(body, env['GITHUB_REPOSITORY'], env['PR_NUMBER'], env['GITHUB_TOKEN'], only_update=skipped)
         except Exception as error:
-            print(f'::warning::AI 提醒没能写进合并请求（{type(error).__name__}），请看本次运行的摘要。')
+            print(f'::error::AI 提醒没能写进合并请求（{type(error).__name__}），请看本次运行的摘要。')
+            return 0 if skipped else 1  # the red mark is then the only sign in the pull request
     return 0
 
 

@@ -61,6 +61,7 @@ from reporting import (  # noqa: F401
 )
 from review import (  # noqa: F401
     NEW_LINE,
+    SETTINGS,
     added,
     compare,
     context_changes,
@@ -77,6 +78,7 @@ from review import (  # noqa: F401
     outside,
     rewritten,
     stale_ignores,
+    unconfirmed,
 )
 from wording import (  # noqa: F401
     BASIS,
@@ -112,7 +114,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.5.1'
+VERSION = '1.6.0'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -150,9 +152,12 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
     info += [f'ignore 中已失效的语句：{x["file"]}：{x["text"]}' for x in stale_ignores(root)]
     if base:
         used = {r['id'] for r in rows if r.get('approved')}
-        info += [
-            f'approvals 未生效：{k}（无需确认，或数值仍有冲突）' for k in fresh_approvals(root, base) if k not in used
-        ]
+        fresh = fresh_approvals(root, base)
+        if loosened(root, base) or guarded_changes(root, base):
+            used.add(SETTINGS)
+            if reason := fresh.get(SETTINGS):
+                info.append(f'检查设置的改动已写明原因：{reason}')
+        info += [f'approvals 未生效：{k}（无需确认，或数值仍有冲突）' for k in fresh if k not in used]
     if not quiet and json.loads(read(root, 'speclens.json')).get('mode') == 'trial':
         info.append('试运行模式自本次变更合并后生效，本次仍按原模式检查')
     return info
@@ -167,11 +172,11 @@ def pictures(root, files):
     return count
 
 
-def write_reports(out, rows, maybe, info, quiet, message, details, notices):
+def write_reports(out, rows, maybe, info, quiet, message, details, notices, held):
     out.mkdir(parents=True)
     dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)
     (out / 'report.md').write_text(message, encoding='utf8')
-    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices), encoding='utf8')
+    (out / 'report.html').write_text(report(rows, maybe, info, quiet, notices, held), encoding='utf8')
     (out / 'report.json').write_text(dump(rows), encoding='utf8')
     (out / 'coverage.json').write_text(dump(details), encoding='utf8')
 
@@ -199,16 +204,18 @@ def main():
         info = coverage_notes(root, base, rows, rules, skipped, quiet)
         guarded = guarded_changes(root, base) if base else []
         weaker = loosened(root, base) if base else []
+        held = unconfirmed(root, base, weaker, guarded) if base else []
         weaker += [f'未能检查 {name}：{why}' for name, why in skipped if why not in ('更新日志', '不支持的格式')]
-        message = summary(rows, maybe, info, quiet, guarded, weaker, unclear)
+        message = summary(rows, maybe, info, quiet, guarded, weaker, unclear, held)
         details = dict(
             version=VERSION,
             compared=bool(base),
-            result=verdict(rows, maybe, [*guarded, *weaker])[0],
+            result=verdict(rows, maybe, [*guarded, *weaker], held)[0],
             blocking_rules=[r['id'] for r in rows if failing(r)],
             warning_rules=[r['id'] for r in rows if not failing(r) and needs_attention(r)],
             guarded_changes=guarded,
             loosened=weaker,
+            unconfirmed=held,
             unread=unclear,
             enforced=not quiet,
             rules=len(rules),
@@ -217,15 +224,15 @@ def main():
             skipped=[dict(file=a, reason=b) for a, b in skipped],
             reduced=[dict(h, rule=r['id']) for r in rows for h in r['lost']],
         )
-        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded])
+        write_reports(out, rows, maybe, info, quiet, message, details, [*weaker, *guarded], held)
         if args.summary:
             with args.summary.open('a', encoding='utf8') as f:
                 f.write(message)
         sys.stdout.reconfigure(encoding='utf8')
         print(message)
         if os.environ.get('GITHUB_ACTIONS') == 'true':
-            print('\n'.join(annotations(rows, maybe, quiet)))
-        return int(any(map(failing, rows)) and not quiet)
+            print('\n'.join(annotations(rows, maybe, quiet, held)))
+        return int((any(map(failing, rows)) or bool(held)) and not quiet)
     except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
         print('SpecLens configuration/input error:', type(exc).__name__, exc, file=sys.stderr)
         return 2
