@@ -225,12 +225,20 @@ class Vocabulary:
         self.plans, self.topics = dict(PLANS), {k: v[1] for k, v in TOPICS.items()}
         self.own = {}  # topic: dimension, for measures that rules bring along
         for name, words in (plans or {}).items():
-            self.plans[f'plan:{name}'] = any_of(words)
+            # A registered name may also be a known one. Then both mean the same plan, under the registered name.
+            same = [k for k, rx in PLANS.items() if any(re.fullmatch(rx, simplify(w), re.I) for w in words)]
+            taken = [self.plans.pop(k) for k in same if k in self.plans]
+            self.plans[f'plan:{name}'] = '|'.join([any_of(words), *taken])
         for rule in (rules or {}).values():
             if rule.get('terms'):
                 topic = 'terms:' + '|'.join(sorted(rule['terms']))
                 self.topics[topic] = any_of(rule['terms'])
                 self.own[topic] = self.dimension(rule) or 'count'
+        self.cache = {}
+        # A word such as "存储" can be both a known measure and one that a rule brought along. The rule's own measure
+        # wins, unless another rule relies on the known one. Otherwise the statement would be matched with no rule.
+        relied = {k for r in (rules or {}).values() if not r.get('terms') for *_, k in self.named(simplify(r['scope']), 'topic')}
+        self.weak = set(TOPICS) - relied if self.own else set()
         self.cache = {}
         self.cell = None  # heading and text of the table cell that is being read
 
@@ -239,9 +247,11 @@ class Vocabulary:
         if (text, kind) not in self.cache:
             table = self.plans if kind == 'plan' else self.topics
             spans = [(m.start(), m.end(), k) for k, rx in table.items() for m in re.finditer(rx, text, re.I)]
-            self.cache[text, kind] = [
-                s for s in spans if not any(o[0] <= s[0] and s[1] <= o[1] and o[1] - o[0] > s[1] - s[0] for o in spans)
-            ]
+            weak = getattr(self, 'weak', ())
+            hidden = lambda s, o: (
+                o[0] <= s[0] and s[1] <= o[1] and (o[1] - o[0] > s[1] - s[0] or s[2] in weak and o[2] in self.own)
+            )
+            self.cache[text, kind] = [s for s in spans if not any(hidden(s, o) for o in spans)]
         return self.cache[text, kind]
 
     def one(self, text, kind):
@@ -297,7 +307,9 @@ class Vocabulary:
                     re.I,
                 )
                 before = before and re.match(rf'\s*{counter}(?:[。，,；;）)\].]|$)', rest)
-                alone = re.search(name, context, re.I) and re.fullmatch(rf'\s*{counter}', rest)
+                alone = re.search(name, context, re.I) and re.fullmatch(
+                    rf'\s*{counter}\s*(?:(?:/|per|a|每)\s*(?:个?月|months?|mo)\.?)?\s*', rest, re.I
+                )
                 if alone or (after or before) and re.search(ALLOWANCE['count'], text, re.I):
                     raw = text[m.start() : end].strip()
                     yield topic, 'count', Decimal(m[0].replace(',', '')) * scale, 'count', raw, *m.span()
@@ -370,9 +382,7 @@ class Vocabulary:
                     topic, plan = topic or self.one(context, 'topic'), self.one(context, 'plan')
                 else:
                     after = re.match(r'\s*[A-Za-z]*\s*(?:的|of\b)?\s*(?:[A-Za-z]+\s+)?', text[b:], re.I)
-                    named_after = [
-                        k for k, rx in self.topics.items() if re.match(rf'(?:{rx})', text[b + after.end() :], re.I)
-                    ]
+                    named_after = [k for start, _, k in self.named(text, 'topic') if start == b + after.end()]
                     topic = topic or (named_after[0] if named_after else self.nearest(text, a, 'topic'))
                     plan = self.nearest(text, a, 'plan') or above or None
                 if kind == 'month' and topic == 'backup':
