@@ -6,6 +6,8 @@ SpecLens checks product limits across pricing tables, support articles and techn
 
 Suppose the pricing table and disk guide now say 64 TB, while the support page still says 60 TB. SpecLens reports the conflicting values and their locations. If the support page keeps the original sentence but adds “This limit increased to 64 TB” on the next line, the baseline comparison can flag the correction for review.
 
+The same checker is also packaged as a Claude skill that reviews a set of pages once and writes a report: [speclens.skill](skills/speclens.skill). Its source is in `skills/speclens-report`.
+
 ## Run locally
 
 Use Python 3.10 or later at the repository root. The checker uses the standard library.
