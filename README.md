@@ -13,13 +13,11 @@
 | | 适合什么时候 | 怎么用 |
 | --- | --- | --- |
 | **Claude 技能** | 手上有几份文档，想查一次 | [下载 speclens.skill](skills/speclens.skill)，添加到 Claude 后把文档或网址发给它，得到一份报告 |
-| **GitHub 工具** | 文档经常有人改，想持续把关 | 见[接入步骤](guide/manual.md#接入自己的仓库)。改动文档时，程序按规则拦截，AI 提醒规则没有覆盖的矛盾 |
+| **GitHub 工具** | 文档经常有人改，想持续把关 | 见[接入步骤](guide/manual.md#4-接入-github)。改动文档时，程序按规则拦截，AI 提醒规则没有覆盖的矛盾 |
 
 技能生成的报告（“星屿网盘”为虚构产品）：
 
 ![SpecLens 报告样例：三份文档中的五处矛盾](skills/sample-report.png)
-
-技能的源文件在 [skills/speclens-report](skills/speclens-report)。它与 GitHub 工具共用 `tools/speclens` 中的检查程序，修改后运行 `python tools/build_skill.py` 重新打包。
 
 ## 怎么分工
 
@@ -68,37 +66,25 @@
 
 ## 本地运行
 
-环境要求：Python 3.10 或以上版本。
+需要 Python 3.10 或以上，不用安装其他东西。
 
 ```bash
-# 检查已登记的规则
-python -B tools/speclens/docs_ci.py
-
-# 与变更前的版本对比，同时检查新增内容和规则变更
-python -B tools/speclens/docs_ci.py --base 变更前的项目目录
-
-# 运行全部测试，约需两分钟
-python -B -m unittest discover -s tests
+python -B tools/speclens/docs_ci.py                          # 检查当前文档
+python -B tools/speclens/docs_ci.py --base 改动前的项目目录     # 与改动前对比
+python -B -m unittest discover -s tests                      # 运行全部测试，约两到三分钟
 ```
 
-报告默认保存至 `reports/日期-时间/`。
+报告保存在 `reports/`。规则写法与接入步骤见[使用手册](guide/manual.md)。
 
-其他命令、规则写法与接入步骤见[使用手册](guide/manual.md)。
+## 目录
 
-## 目录结构
-
-| 路径 | 说明 |
+| 路径 | 内容 |
 | --- | --- |
-| `docs/` | 示例产品文档 |
+| `docs/`、`speclens.json`、`policies.json` | 示例文档、规则、标准值 |
+| `tools/` | 检查程序与 AI 提醒 |
+| `skills/` | Claude 技能与源文件 |
 | `guide/` | 使用手册与效果评估 |
-| `speclens.json` | 一致性规则：在哪些文档的哪些位置核对 |
-| `policies.json` | 标准值：经负责人确认的数值（可选） |
-| `tools/speclens/` | 检查程序 |
-| `skills/speclens.skill` | 可直接下载的 Claude 技能，源文件在 `skills/speclens-report/` |
-| `tests/` | 边界用例、固定的测试文档与自动化测试 |
-| `action.yml` | 供其他仓库直接引用的 GitHub Action |
-| `.github/workflows/` | GitHub Actions 配置 |
+| `tests/` | 自动化测试 |
+| `action.yml` | 供其他仓库引用 |
 
-## 说明
-
-本项目在 AI 编程工具的辅助下开发，以 [MIT 许可证](LICENSE)发布。版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+借助 AI 编程工具开发，以 [MIT 许可证](LICENSE)发布。[更新记录](CHANGELOG.md)
