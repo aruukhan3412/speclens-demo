@@ -159,6 +159,71 @@ class Release(unittest.TestCase):
         self.approve('rule-4')
         self.assertEqual(self.project.check()[0], 0)
 
+    def mode(self, before, now):
+        for side, value in zip(self.project.sides, (before, now)):
+            data = json.loads((side / 'speclens.json').read_text(encoding='utf8'))
+            (side / 'speclens.json').write_text(json.dumps(dict(data, mode=value)), encoding='utf8')
+
+    def coverage(self):
+        out = self.project.top / f'out{self.project.runs}/coverage.json'
+        return json.loads(out.read_text(encoding='utf8'))
+
+    def test_the_check_cannot_be_switched_off_without_a_reason(self):
+        for before, now in (('standard', 'trial'), ('strict', 'trial'), ('strict', 'standard')):
+            with self.subTest(before=before, now=now):
+                self.project.config(lambda d: d.pop('approvals', None))
+                self.mode(before, now)
+                code, text, _ = self.project.check()
+                self.assertEqual((code, self.coverage()['result']), (1, 'blocked'))
+                self.assertIn('::error file=speclens.json', text)
+                self.assertIn('❌ **检查设置的改动需要写明原因**', text)
+                self.approve('检查设置')
+                code, text, _ = self.project.check()
+                self.assertEqual((code, self.coverage()['result']), (0, 'warning'))
+                self.assertIn('已写明原因：负责人已确认', text)
+                self.assertNotIn('未生效', text)
+
+    def test_raising_or_keeping_the_mode_needs_no_reason(self):
+        for before, now in (('trial', 'standard'), ('standard', 'strict'), ('trial', 'trial'), ('strict', 'strict')):
+            with self.subTest(before=before, now=now):
+                self.mode(before, now)
+                self.assertEqual((self.project.check()[0], self.coverage()['unconfirmed']), (0, []))
+
+    def test_a_reason_for_settings_never_covers_wrong_numbers(self):
+        self.mode('standard', 'trial')
+        self.approve('检查设置')
+        self.project.replace('docs/disk-types.md', '60 TB', '64 TB')
+        self.assertEqual(self.project.check()[0], 1)
+
+    def test_an_old_reason_for_settings_does_not_cover_a_later_change(self):
+        self.approve('检查设置', both=True)
+        self.mode('standard', 'trial')
+        self.assertEqual(self.project.check()[0], 1)
+
+    def test_strict_mode_holds_every_change_that_weakens_the_check(self):
+        entry = dict(file='docs/x.md', text='专业版磁盘上限为 90 TB。', reason='x')
+        cases = dict(
+            ignore=lambda: self.project.config(lambda d: d.update(ignore=[entry])),
+            scan=lambda: self.project.config(lambda d: d.update(scan=[])),
+            plans=lambda: self.project.config(lambda d: d.update(plans={'pro': ['专业版']})),
+            program=lambda: self.project.write('tools/speclens/docs_ci.py', '# changed'),
+            workflow=lambda: self.project.write('.github/workflows/speclens.yml', 'on: push'),
+            hints=lambda: self.project.write('tools/ai_hint/ai_hint.py', '# changed'),
+        )
+        setup = dict(scan=['blog/*.md'], plans={'pro': ['专业版', 'Pro 版']})
+        for mode, expected in (('strict', 1), ('standard', 0)):
+            for name, weaken in cases.items():
+                with self.subTest(mode=mode, case=name), tempfile.TemporaryDirectory() as folder:
+                    self.project = Project(folder)
+                    self.project.config(lambda d: d.update(setup), both=True)
+                    self.mode(mode, mode)
+                    self.assertEqual(self.project.check()[0], 0)
+                    weaken()
+                    self.assertEqual(self.project.check()[0], expected)
+                    self.assertTrue(self.coverage()['loosened'] or self.coverage()['guarded_changes'])
+                    self.approve('检查设置')
+                    self.assertEqual(self.project.check()[0], 0)
+
     def rebind(self, value, reason):
         """Point the price rule at another approved value."""
         table = json.loads(json.dumps(TABLE))

@@ -44,7 +44,7 @@ class Hints(unittest.TestCase):
         with open((side or self.root) / name, 'a', encoding='utf8') as f:
             f.write(f'\n\n{text}\n')
 
-    def run_it(self, hints=(), key=KEY, stop='stop', error=None, old=(), pr=True, blank=0):
+    def run_it(self, hints=(), key=KEY, stop='stop', error=None, old=(), pr=True, blank=0, code=0):
         self.calls = []
 
         def send(url, body, headers, method='POST', tries=3):
@@ -64,7 +64,7 @@ class Hints(unittest.TestCase):
         with mock.patch.object(ai_hint, 'send', send), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
             os.environ.pop('GITHUB_STEP_SUMMARY', None)
             with mock.patch.object(sys, 'argv', ['x', '--root', str(self.root), '--base', str(self.base)]):
-                self.assertEqual(ai_hint.main(), 0)
+                self.assertEqual(ai_hint.main(), code)
         self.assertNotIn(KEY, out.getvalue())
         return out.getvalue()
 
@@ -177,7 +177,9 @@ class Hints(unittest.TestCase):
     def test_a_comment_that_cannot_be_written_is_mentioned(self):
         for error in (http.client.IncompleteRead(b''), urllib.error.URLError('x'), AttributeError('x')):
             with mock.patch.object(ai_hint, 'comment', side_effect=error):
-                self.assertIn('没能写进合并请求', self.run_it([REAL]))
+                self.assertIn('没能写进合并请求', self.run_it([REAL], code=1))
+                self.assertIn('没有完成检查', self.run_it(stop='length', code=1))
+                self.run_it(key='')  # nothing to tell, so no red mark
 
     def test_a_blank_answer_is_asked_again_once(self):
         self.assertIn('本次改动带来', self.run_it([REAL], blank=1))

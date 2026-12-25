@@ -143,18 +143,22 @@ def needs_attention(row):
     )
 
 
-def verdict(rows, maybe=(), extra=()):
+CONFIRM = '请撤回这些改动；如确有需要，请在 speclens.json 的 approvals 中添加 {"rule": "检查设置", "reason": "原因"}，由负责人审核。'
+
+
+def verdict(rows, maybe=(), extra=(), held=()):
     failed = sum(map(failing, rows))
-    if failed:
-        return 'blocked', f'{failed} 条未通过'
+    if failed or held:
+        parts = [f'{failed} 条未通过'] if failed else []
+        return 'blocked', '，'.join(parts + (['检查设置的改动需要写明原因'] if held else []))
     if maybe or extra or any(map(needs_attention, rows)):
         return 'warning', '未发现阻断项，仍有提示需要确认'
     return 'pass', '已登记规则检查通过'
 
 
-def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=()):
+def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=(), held=()):
     bad = [r for r in rows if failing(r)]
-    level, title = verdict(rows, maybe, [*guarded, *weaker])
+    level, title = verdict(rows, maybe, [*guarded, *weaker], held)
     lines = [
         '## SpecLens 文档检查',
         '',
@@ -180,6 +184,10 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
         else:
             lines.append('本次变更删除了该规则，请确认是否符合预期。')
         lines += ['', '**处理方法**：' + cell(advice(row), 400), '']
+    if held:
+        lines += ['### ❌ 检查设置的改动需要写明原因', ''] + [f'- {cell(x)}' for x in held]
+        lines += ['', '**处理方法**：' + cell(CONFIRM, 400), '']
+        weaker, guarded = [x for x in weaker if x not in held], [x for x in guarded if not any(x in h for h in held)]
     if weaker:
         lines += ['### ⚠️ 检查范围或力度降低（请负责人审核）', ''] + [f'- {cell(x)}' for x in weaker] + ['']
     if guarded:
@@ -278,15 +286,17 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
     return '\n'.join(lines) + '\n'
 
 
-def annotations(rows, maybe=(), trial=False):
-    out = marks(rows, maybe)
+def annotations(rows, maybe=(), trial=False, held=()):
+    out = marks(rows, maybe, held)
     return (re.sub('^::error', '::warning', x) for x in out) if trial else out
 
 
-def marks(rows, maybe=()):
+def marks(rows, maybe=(), held=()):
     """GitHub shows these next to the changed lines. Document text is escaped so it cannot issue commands."""
     esc = lambda t: str(t).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     prop = lambda t: esc(t).replace(':', '%3A').replace(',', '%2C')
+    for x in held:
+        yield f'::error file=speclens.json,line=1,title={prop("SpecLens：检查设置的改动需要写明原因")}::{esc(x)}'
     for x in (r['policy'] for r in rows if (r.get('policy') or {}).get('changed')):
         yield f'::{"error" if x["blocking"] else "warning"} file={policy.FILE},line=1,title={prop("SpecLens：标准值变更，请负责人确认")}::{esc(x["problem"] or x["name"] + "由 " + x["before"] + " 改为 " + x["raw"] + "。原因：" + x["reason"])}'
     for row in rows:
@@ -324,7 +334,7 @@ def marks(rows, maybe=()):
             yield f'::{"notice" if h["lifecycle"] == "persistent" else "warning"} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：疑似与“" + h["rule"] + "”相关")}::{esc("此处为 " + h["raw"] + "，其他文档中为 " + h["expected"] + "。如指同一项规则，请统一数值")}'
 
 
-def report(rows, maybe=(), info=(), trial=False, notices=()):
+def report(rows, maybe=(), info=(), trial=False, notices=(), held=()):
     e = lambda v: html.escape(str(v))
     parts = [
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens CI</title><style>'
@@ -332,7 +342,7 @@ def report(rows, maybe=(), info=(), trial=False, notices=()):
         + '</style><h1>SpecLens 文档检查</h1>'
     ]
     parts.append(
-        f'<p>共 {len(rows)} 条规则，<strong>{verdict(rows, maybe, notices)[1]}</strong>。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'
+        f'<p>共 {len(rows)} 条规则，<strong>{verdict(rows, maybe, notices, held)[1]}</strong>。检查范围仅限已登记的规则，不核对线上产品的实际配置。</p>'
         + ('<p><b>试运行模式</b>：仅提示问题，不阻止合并。</p>' if trial else '')
     )
     parts.append(
@@ -367,7 +377,9 @@ def report(rows, maybe=(), info=(), trial=False, notices=()):
     )
     if notices:
         parts.append('<section class="note"><h2>检查配置有改动（请负责人审核）</h2><ul>')
-        parts += [f'<li>{e(x)}</li>' for x in notices] + ['</ul></section>']
+        parts += [f'<li>{e(x)}</li>' for x in notices] + ['</ul>']
+        parts += [f'<p><b>未通过</b>：{e(CONFIRM)}</p>'] if held else []
+        parts.append('</section>')
     if accepted := [r for r in rows if r.get('approved')]:
         parts.append('<section class="note"><h2>已确认的例外（请负责人审核）</h2><ul>')
         parts += [f'<li>{e(title_of(r))}：{LABELS[r["status"]]}。原因：{e(r["approved"])}</li>' for r in accepted]

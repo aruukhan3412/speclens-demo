@@ -4,6 +4,7 @@
 
 | 版本 | 主要变化 |
 | --- | --- |
+| 1.6.0 | 把检查改为试用模式或其他更宽松的模式，须写明原因才能合并。严格模式下，所有降低检查力度的改动和检查程序的改动都须写明原因。AI 的留言写不进合并请求时，检查显示为失败 |
 | 1.5.1 | AI 没有完成检查时，在合并请求中留言说明，不再只写进运行记录。修正报告中的版本号 |
 | 1.5.0 | 精简仓库：评测材料移至[存档](https://github.com/aruukhan3412/speclens-demo/tree/a5c1666749a06ad54a3b166a17fc2bc18b75c8a2/benchmark)，手册由 292 行减至约 150 行。技能只保留安装包，[源码存档](https://github.com/aruukhan3412/speclens-demo/tree/fc7a2932ef53bf9bbf15e6c9cd194e93e140cdad/skills/speclens-report)。检查程序没有变化 |
 | 1.4.4 | 精简首页，统一中英文说明 |
