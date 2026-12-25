@@ -104,7 +104,7 @@ python -B tools/speclens/discover.py --root 项目目录
    ```
 
 2. 先用 `"mode": "trial"` 观察误报，再用测试请求确认能拦住。
-3. 在分支规则中把 `consistency` 设为必需检查。多人协作时，建议同时勾选“Require branches to be up to date before merging”，否则两个各自通过的请求先后合并，仍可能互相矛盾。
+3. 在分支规则中把 `consistency` 设为必需检查。多人协作时，建议同时勾选“Require branches to be up to date before merging”，否则两个各自通过的请求先后合并，仍可能互相矛盾。没有勾选时，合并后的 `main` 会再检查一次并显示失败，但内容已经合并。
 
 ### 保护检查配置
 

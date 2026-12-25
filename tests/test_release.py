@@ -236,6 +236,33 @@ class Release(unittest.TestCase):
                     self.approve('检查设置')
                     self.assertEqual(self.project.check()[0], 0)
 
+    def test_two_changes_that_pass_alone_are_caught_together(self):
+        """One pull request raises the limit everywhere, another registers a new page with the old limit."""
+
+        def raise_limit():
+            for name in ('database-size', 'disk-types', 'pricing'):
+                self.project.replace(f'docs/{name}.md', '60 TB', '64 TB')
+
+        def new_page():
+            self.project.write('docs/upgrade.md', '升级后，专业版磁盘可达 60 TB。')
+            source = dict(file='docs/upgrade.md', line='升级后，专业版磁盘可达 {value} TB。', unit='TB')
+            self.project.config(lambda d: d['rules'][0]['sources'].append(source))
+
+        for change in (raise_limit, new_page):
+            with self.subTest(change=change.__name__), tempfile.TemporaryDirectory() as folder:
+                self.project = Project(folder)
+                change()
+                self.assertEqual(self.project.check()[0], 0)
+        with tempfile.TemporaryDirectory() as folder:
+            self.project = Project(folder)
+            raise_limit()  # merged first, so it is the new base
+            shutil.rmtree(self.project.sides[0])
+            shutil.copytree(self.project.sides[1], self.project.sides[0])
+            new_page()
+            code, text, rows = self.project.check()
+            self.assertEqual((code, rows['rule-1']['current']['state']), (1, 'conflict'))
+            self.assertIn('docs/upgrade.md', text)
+
     def rebind(self, value, reason):
         """Point the price rule at another approved value."""
         table = json.loads(json.dumps(TABLE))
