@@ -3,7 +3,7 @@ from pathlib import Path
 import json,os,subprocess,sys,tempfile,unittest
 sys.path.insert(0,str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # so that one file can be run alone
-from cases import ALL,ROOT,fourth,db,disk,prepare,sync
+from cases import ALL,ROOT,fourth,db,prepare
 
 def run(edits,base=True,strict=False):
     with tempfile.TemporaryDirectory() as tmp:

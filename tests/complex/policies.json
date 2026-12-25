@@ -1,181 +1,27 @@
 {
- "schema": 1,
- "policies": [
-  {
-   "id": "team-month",
-   "name": "月付价格 · 团队版",
-   "value": 68,
-   "unit": "元",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-month",
-   "name": "月付价格 · 企业版",
-   "value": 158,
-   "unit": "元",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-year",
-   "name": "年付价格 · 团队版",
-   "value": 648,
-   "unit": "元",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-year",
-   "name": "年付价格 · 企业版",
-   "value": 1488,
-   "unit": "元",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "free-store",
-   "name": "文件存储 · 入门版",
-   "value": 5,
-   "unit": "GB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-store",
-   "name": "文件存储 · 团队版",
-   "value": 1,
-   "unit": "TB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-store",
-   "name": "文件存储 · 企业版",
-   "value": 10,
-   "unit": "TB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "free-file",
-   "name": "单个文件上限 · 入门版",
-   "value": 100,
-   "unit": "MB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-file",
-   "name": "单个文件上限 · 团队版",
-   "value": 5,
-   "unit": "GB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-file",
-   "name": "单个文件上限 · 企业版",
-   "value": 50,
-   "unit": "GB",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "free-hist",
-   "name": "历史版本保留 · 入门版",
-   "value": 7,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-hist",
-   "name": "历史版本保留 · 团队版",
-   "value": 180,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "free-auto",
-   "name": "自动化运行次数 · 入门版",
-   "value": 100,
-   "unit": "次",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-auto",
-   "name": "自动化运行次数 · 团队版",
-   "value": 10000,
-   "unit": "次",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-auto",
-   "name": "自动化运行次数 · 企业版",
-   "value": 200000,
-   "unit": "次",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "free-guest",
-   "name": "访客人数 · 入门版",
-   "value": 3,
-   "unit": "位",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-guest",
-   "name": "访客人数 · 团队版",
-   "value": 50,
-   "unit": "位",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-guest",
-   "name": "访客人数 · 企业版",
-   "value": 500,
-   "unit": "位",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "team-log",
-   "name": "审计日志保留 · 团队版",
-   "value": 30,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "ent-log",
-   "name": "审计日志保留 · 企业版",
-   "value": 365,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "trash",
-   "name": "回收站保留时间",
-   "value": 30,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  },
-  {
-   "id": "refund",
-   "name": "年付退款期限",
-   "value": 30,
-   "unit": "天",
-   "owner": "产品",
-   "reason": "首次登记"
-  }
- ]
+  "schema": 1,
+  "policies": [
+    {"id": "team-month", "name": "月付价格 · 团队版", "value": 68, "unit": "元", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-month", "name": "月付价格 · 企业版", "value": 158, "unit": "元", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-year", "name": "年付价格 · 团队版", "value": 648, "unit": "元", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-year", "name": "年付价格 · 企业版", "value": 1488, "unit": "元", "owner": "产品", "reason": "首次登记"},
+    {"id": "free-store", "name": "文件存储 · 入门版", "value": 5, "unit": "GB", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-store", "name": "文件存储 · 团队版", "value": 1, "unit": "TB", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-store", "name": "文件存储 · 企业版", "value": 10, "unit": "TB", "owner": "产品", "reason": "首次登记"},
+    {"id": "free-file", "name": "单个文件上限 · 入门版", "value": 100, "unit": "MB", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-file", "name": "单个文件上限 · 团队版", "value": 5, "unit": "GB", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-file", "name": "单个文件上限 · 企业版", "value": 50, "unit": "GB", "owner": "产品", "reason": "首次登记"},
+    {"id": "free-hist", "name": "历史版本保留 · 入门版", "value": 7, "unit": "天", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-hist", "name": "历史版本保留 · 团队版", "value": 180, "unit": "天", "owner": "产品", "reason": "首次登记"},
+    {"id": "free-auto", "name": "自动化运行次数 · 入门版", "value": 100, "unit": "次", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-auto", "name": "自动化运行次数 · 团队版", "value": 10000, "unit": "次", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-auto", "name": "自动化运行次数 · 企业版", "value": 200000, "unit": "次", "owner": "产品", "reason": "首次登记"},
+    {"id": "free-guest", "name": "访客人数 · 入门版", "value": 3, "unit": "位", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-guest", "name": "访客人数 · 团队版", "value": 50, "unit": "位", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-guest", "name": "访客人数 · 企业版", "value": 500, "unit": "位", "owner": "产品", "reason": "首次登记"},
+    {"id": "team-log", "name": "审计日志保留 · 团队版", "value": 30, "unit": "天", "owner": "产品", "reason": "首次登记"},
+    {"id": "ent-log", "name": "审计日志保留 · 企业版", "value": 365, "unit": "天", "owner": "产品", "reason": "首次登记"},
+    {"id": "trash", "name": "回收站保留时间", "value": 30, "unit": "天", "owner": "产品", "reason": "首次登记"},
+    {"id": "refund", "name": "年付退款期限", "value": 30, "unit": "天", "owner": "产品", "reason": "首次登记"}
+  ]
 }

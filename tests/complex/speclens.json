@@ -1,588 +1,130 @@
 {
- "schema": 1,
- "plans": {
-  "starter": [
-   "入门版",
-   "Starter"
-  ],
-  "team": [
-   "团队版",
-   "Team"
-  ],
-  "enterprise": [
-   "企业版",
-   "Enterprise"
+  "schema": 1,
+  "plans": {"starter": ["入门版", "Starter"], "team": ["团队版", "Team"], "enterprise": ["企业版", "Enterprise"]},
+  "rules": [
+    {"id": "team-month", "scope": "月付价格 · 团队版", "policy": "team-month", "terms": ["月付", "每人每月"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 月付价格 | 0 元 | {value} 元/人 | {_} 元/人 |", "unit": "元", "column": "团队版"},
+        {"file": "docs/guide/billing.md", "line": "团队版按月付款时，每人每月 {value} 元；按年付款时，每人每年 {_} 元", "unit": "元"},
+        {"file": "docs/faq.mdx", "line": "团队版月付每人 {value} 元，年付每人 {_} 元", "unit": "元"},
+        {"file": "web/plans.tsx", "line": "monthly: '{value} 元',", "unit": "元", "after": "name: 'Team',"}
+      ]},
+    {"id": "ent-month", "scope": "月付价格 · 企业版", "policy": "ent-month", "terms": ["月付", "每人每月"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 月付价格 | 0 元 | {_} 元/人 | {value} 元/人 |", "unit": "元", "column": "企业版"},
+        {"file": "docs/guide/billing.md", "line": "企业版按月付款时，每人每月 {value} 元；按年付款时，每人每年 {_} 元", "unit": "元"},
+        {"file": "web/plans.tsx", "line": "monthly: '{value} 元',", "unit": "元", "after": "name: 'Enterprise',"}
+      ]},
+    {"id": "team-year", "scope": "年付价格 · 团队版", "policy": "team-year", "terms": ["年付", "每人每年"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 年付价格 | 0 元 | {value} 元/人 | {_} 元/人 |", "unit": "元", "column": "团队版"},
+        {"file": "docs/guide/billing.md", "line": "团队版按月付款时，每人每月 {_} 元；按年付款时，每人每年 {value} 元", "unit": "元"},
+        {"file": "docs/faq.mdx", "line": "团队版月付每人 {_} 元，年付每人 {value} 元", "unit": "元"}
+      ]},
+    {"id": "ent-year", "scope": "年付价格 · 企业版", "policy": "ent-year", "terms": ["年付", "每人每年"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 年付价格 | 0 元 | {_} 元/人 | {value} 元/人 |", "unit": "元", "column": "企业版"},
+        {"file": "docs/guide/billing.md", "line": "企业版按月付款时，每人每月 {_} 元；按年付款时，每人每年 {value} 元", "unit": "元"}
+      ]},
+    {"id": "free-store", "scope": "文件存储 · 入门版", "policy": "free-store", "terms": ["总容量", "文件存储", "storage"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 文件存储 | {value} GB | {_} TB | {_} TB |", "unit": "GB", "column": "入门版"},
+        {"file": "docs/guide/storage.md", "line": "总容量 {value} GB，整个团队共用", "unit": "GB"},
+        {"file": "docs/en/limits.md", "line": "| Storage | {value} GB | {_} TB | {_} TB |", "unit": "GB", "column": "Starter"}
+      ]},
+    {"id": "team-store", "scope": "文件存储 · 团队版", "policy": "team-store", "terms": ["总容量", "文件存储", "storage"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 文件存储 | {_} GB | {value} TB | {_} TB |", "unit": "TB", "column": "团队版"},
+        {"file": "docs/guide/storage.md", "line": "总容量 {value} TB，整个团队共用", "unit": "TB"},
+        {"file": "docs/en/limits.md", "line": "| Storage | {_} GB | {value} TB | {_} TB |", "unit": "TB", "column": "Team"},
+        {"file": "web/plans.tsx", "line": "storage: '{value} TB',", "unit": "TB", "after": "name: 'Team',"}
+      ]},
+    {"id": "ent-store", "scope": "文件存储 · 企业版", "policy": "ent-store", "terms": ["总容量", "文件存储", "storage"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 文件存储 | {_} GB | {_} TB | {value} TB |", "unit": "TB", "column": "企业版"},
+        {"file": "docs/guide/storage.md", "line": "总容量 {value} TB，可以联系销售扩容", "unit": "TB"},
+        {"file": "docs/en/limits.md", "line": "| Storage | {_} GB | {_} TB | {value} TB |", "unit": "TB", "column": "Enterprise"},
+        {"file": "web/plans.tsx", "line": "storage: '{value} TB',", "unit": "TB", "after": "name: 'Enterprise',"}
+      ]},
+    {"id": "free-file", "scope": "单个文件上限 · 入门版", "policy": "free-file", "terms": ["单个文件", "max file size"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 单个文件上限 | {value} MB | {_} GB | {_} GB |", "unit": "MB", "column": "入门版"},
+        {"file": "docs/guide/storage.md", "line": "单个文件不能超过 {value} MB", "unit": "MB"},
+        {"file": "docs/en/limits.md", "line": "| Max file size | {value} MB | {_} GB | {_} GB |", "unit": "MB", "column": "Starter"}
+      ]},
+    {"id": "team-file", "scope": "单个文件上限 · 团队版", "policy": "team-file", "terms": ["单个文件", "max file size"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 单个文件上限 | {_} MB | {value} GB | {_} GB |", "unit": "GB", "column": "团队版"},
+        {"file": "docs/faq.mdx", "line": "先确认套餐：团队版单个文件最大 {value} GB，企业版单个文件最大 {_} GB", "unit": "GB"},
+        {"file": "docs/en/limits.md", "line": "| Max file size | {_} MB | {value} GB | {_} GB |", "unit": "GB", "column": "Team"}
+      ]},
+    {"id": "ent-file", "scope": "单个文件上限 · 企业版", "policy": "ent-file", "terms": ["单个文件", "max file size"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 单个文件上限 | {_} MB | {_} GB | {value} GB |", "unit": "GB", "column": "企业版"},
+        {"file": "docs/faq.mdx", "line": "先确认套餐：团队版单个文件最大 {_} GB，企业版单个文件最大 {value} GB", "unit": "GB"},
+        {"file": "docs/en/limits.md", "line": "| Max file size | {_} MB | {_} GB | {value} GB |", "unit": "GB", "column": "Enterprise"}
+      ]},
+    {"id": "free-hist", "scope": "历史版本保留 · 入门版", "policy": "free-hist", "terms": ["历史版本", "version history"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 历史版本保留 | {value} 天 | {_} 天 | 无限制 |", "unit": "天", "column": "入门版"},
+        {"file": "docs/guide/storage.md", "line": "入门版保留最近 {value} 天的历史版本，团队版保留最近 {_} 天的历史版本", "unit": "天"}
+      ]},
+    {"id": "team-hist", "scope": "历史版本保留 · 团队版", "policy": "team-hist", "terms": ["历史版本", "version history"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 历史版本保留 | {_} 天 | {value} 天 | 无限制 |", "unit": "天", "column": "团队版"},
+        {"file": "docs/guide/storage.md", "line": "入门版保留最近 {_} 天的历史版本，团队版保留最近 {value} 天的历史版本", "unit": "天"},
+        {"file": "docs/en/limits.md", "line": "Team keeps {value} days of version history", "unit": "days"}
+      ]},
+    {"id": "free-auto", "scope": "自动化运行次数 · 入门版", "policy": "free-auto", "terms": ["自动化", "运行次数", "automation runs"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 自动化运行次数 | {value} 次/月 | {_} 万次/月 | {_} 万次/月 |", "unit": "次", "column": "入门版"},
+        {"file": "docs/guide/automation.md", "line": "| 入门版 | {value} 次 | {_} 个 | {_} 分钟 |", "unit": "次", "column": "每月运行次数"},
+        {"file": "docs/faq.mdx", "line": "入门版每月可以运行 {value} 次自动化", "unit": "次"}
+      ]},
+    {"id": "team-auto", "scope": "自动化运行次数 · 团队版", "policy": "team-auto", "terms": ["自动化", "运行次数", "automation runs"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 自动化运行次数 | {_} 次/月 | {value} 万次/月 | {_} 万次/月 |", "unit": "万次", "column": "团队版"},
+        {"file": "docs/guide/automation.md", "line": "| 团队版 | {value} 次 | {_} 个 | {_} 分钟 |", "unit": "次", "column": "每月运行次数"}
+      ]},
+    {"id": "ent-auto", "scope": "自动化运行次数 · 企业版", "policy": "ent-auto", "terms": ["自动化", "运行次数", "automation runs"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 自动化运行次数 | {_} 次/月 | {_} 万次/月 | {value} 万次/月 |", "unit": "万次", "column": "企业版"},
+        {"file": "docs/guide/automation.md", "line": "| 企业版 | {value} 次 | {_} 个 | {_} 分钟 |", "unit": "次", "column": "每月运行次数"}
+      ]},
+    {"id": "free-guest", "scope": "访客人数 · 入门版", "policy": "free-guest", "terms": ["访客", "guests"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 访客人数 | {value} 位 | {_} 位 | {_} 位 |", "unit": "位", "column": "入门版"},
+        {"file": "docs/guide/members.md", "line": "入门版最多邀请 {value} 位访客，团队版最多邀请 {_} 位访客，企业版最多邀请 {_} 位访客", "unit": "位"}
+      ]},
+    {"id": "team-guest", "scope": "访客人数 · 团队版", "policy": "team-guest", "terms": ["访客", "guests"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 访客人数 | {_} 位 | {value} 位 | {_} 位 |", "unit": "位", "column": "团队版"},
+        {"file": "docs/guide/members.md", "line": "入门版最多邀请 {_} 位访客，团队版最多邀请 {value} 位访客，企业版最多邀请 {_} 位访客", "unit": "位"}
+      ]},
+    {"id": "ent-guest", "scope": "访客人数 · 企业版", "policy": "ent-guest", "terms": ["访客", "guests"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 访客人数 | {_} 位 | {_} 位 | {value} 位 |", "unit": "位", "column": "企业版"},
+        {"file": "docs/guide/members.md", "line": "入门版最多邀请 {_} 位访客，团队版最多邀请 {_} 位访客，企业版最多邀请 {value} 位访客", "unit": "位"}
+      ]},
+    {"id": "team-log", "scope": "审计日志保留 · 团队版", "policy": "team-log", "terms": ["审计日志"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 审计日志保留 | 不提供 | {value} 天 | {_} 天 |", "unit": "天", "column": "团队版"},
+        {"file": "docs/guide/security.md", "line": "团队版保留 {value} 天审计日志", "unit": "天"}
+      ]},
+    {"id": "ent-log", "scope": "审计日志保留 · 企业版", "policy": "ent-log", "terms": ["审计日志"],
+      "sources": [
+        {"file": "docs/pricing.md", "line": "| 审计日志保留 | 不提供 | {_} 天 | {value} 天 |", "unit": "天", "column": "企业版"},
+        {"file": "docs/guide/security.md", "line": "企业版保留 {value} 天审计日志", "unit": "天"}
+      ]},
+    {"id": "trash", "scope": "回收站保留时间", "policy": "trash", "terms": ["回收站", "trash"],
+      "sources": [
+        {"file": "docs/guide/storage.md", "line": "删除的文件会在回收站保留 {value} 天，之后无法恢复", "unit": "天"},
+        {"file": "docs/en/limits.md", "line": "Deleted files stay in the trash for {value} days", "unit": "days"}
+      ]},
+    {"id": "refund", "scope": "年付退款期限", "policy": "refund", "terms": ["退款", "refund"],
+      "sources": [
+        {"file": "docs/guide/billing.md", "line": "年付套餐在付款后 {value} 天内可以申请全额退款", "unit": "天"},
+        {"file": "docs/en/limits.md", "line": "Annual plans can be refunded within {value} days of payment", "unit": "days"}
+      ]}
   ]
- },
- "rules": [
-  {
-   "id": "team-month",
-   "scope": "月付价格 · 团队版",
-   "policy": "team-month",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 月付价格 | 0 元 | {value} 元/人 | {_} 元/人 |",
-     "unit": "元",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/billing.md",
-     "line": "团队版按月付款时，每人每月 {value} 元；按年付款时，每人每年 {_} 元",
-     "unit": "元"
-    },
-    {
-     "file": "docs/faq.mdx",
-     "line": "团队版月付每人 {value} 元，年付每人 {_} 元",
-     "unit": "元"
-    },
-    {
-     "file": "web/plans.tsx",
-     "line": "monthly: '{value} 元',",
-     "unit": "元",
-     "after": "name: 'Team',"
-    }
-   ],
-   "terms": [
-    "月付",
-    "每人每月"
-   ]
-  },
-  {
-   "id": "ent-month",
-   "scope": "月付价格 · 企业版",
-   "policy": "ent-month",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 月付价格 | 0 元 | {_} 元/人 | {value} 元/人 |",
-     "unit": "元",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/billing.md",
-     "line": "企业版按月付款时，每人每月 {value} 元；按年付款时，每人每年 {_} 元",
-     "unit": "元"
-    },
-    {
-     "file": "web/plans.tsx",
-     "line": "monthly: '{value} 元',",
-     "unit": "元",
-     "after": "name: 'Enterprise',"
-    }
-   ],
-   "terms": [
-    "月付",
-    "每人每月"
-   ]
-  },
-  {
-   "id": "team-year",
-   "scope": "年付价格 · 团队版",
-   "policy": "team-year",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 年付价格 | 0 元 | {value} 元/人 | {_} 元/人 |",
-     "unit": "元",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/billing.md",
-     "line": "团队版按月付款时，每人每月 {_} 元；按年付款时，每人每年 {value} 元",
-     "unit": "元"
-    },
-    {
-     "file": "docs/faq.mdx",
-     "line": "团队版月付每人 {_} 元，年付每人 {value} 元",
-     "unit": "元"
-    }
-   ],
-   "terms": [
-    "年付",
-    "每人每年"
-   ]
-  },
-  {
-   "id": "ent-year",
-   "scope": "年付价格 · 企业版",
-   "policy": "ent-year",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 年付价格 | 0 元 | {_} 元/人 | {value} 元/人 |",
-     "unit": "元",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/billing.md",
-     "line": "企业版按月付款时，每人每月 {_} 元；按年付款时，每人每年 {value} 元",
-     "unit": "元"
-    }
-   ],
-   "terms": [
-    "年付",
-    "每人每年"
-   ]
-  },
-  {
-   "id": "free-store",
-   "scope": "文件存储 · 入门版",
-   "policy": "free-store",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 文件存储 | {value} GB | {_} TB | {_} TB |",
-     "unit": "GB",
-     "column": "入门版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "总容量 {value} GB，整个团队共用",
-     "unit": "GB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Storage | {value} GB | {_} TB | {_} TB |",
-     "unit": "GB",
-     "column": "Starter"
-    }
-   ],
-   "terms": [
-    "总容量",
-    "文件存储",
-    "storage"
-   ]
-  },
-  {
-   "id": "team-store",
-   "scope": "文件存储 · 团队版",
-   "policy": "team-store",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 文件存储 | {_} GB | {value} TB | {_} TB |",
-     "unit": "TB",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "总容量 {value} TB，整个团队共用",
-     "unit": "TB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Storage | {_} GB | {value} TB | {_} TB |",
-     "unit": "TB",
-     "column": "Team"
-    },
-    {
-     "file": "web/plans.tsx",
-     "line": "storage: '{value} TB',",
-     "unit": "TB",
-     "after": "name: 'Team',"
-    }
-   ],
-   "terms": [
-    "总容量",
-    "文件存储",
-    "storage"
-   ]
-  },
-  {
-   "id": "ent-store",
-   "scope": "文件存储 · 企业版",
-   "policy": "ent-store",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 文件存储 | {_} GB | {_} TB | {value} TB |",
-     "unit": "TB",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "总容量 {value} TB，可以联系销售扩容",
-     "unit": "TB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Storage | {_} GB | {_} TB | {value} TB |",
-     "unit": "TB",
-     "column": "Enterprise"
-    },
-    {
-     "file": "web/plans.tsx",
-     "line": "storage: '{value} TB',",
-     "unit": "TB",
-     "after": "name: 'Enterprise',"
-    }
-   ],
-   "terms": [
-    "总容量",
-    "文件存储",
-    "storage"
-   ]
-  },
-  {
-   "id": "free-file",
-   "scope": "单个文件上限 · 入门版",
-   "policy": "free-file",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 单个文件上限 | {value} MB | {_} GB | {_} GB |",
-     "unit": "MB",
-     "column": "入门版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "单个文件不能超过 {value} MB",
-     "unit": "MB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Max file size | {value} MB | {_} GB | {_} GB |",
-     "unit": "MB",
-     "column": "Starter"
-    }
-   ],
-   "terms": [
-    "单个文件",
-    "max file size"
-   ]
-  },
-  {
-   "id": "team-file",
-   "scope": "单个文件上限 · 团队版",
-   "policy": "team-file",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 单个文件上限 | {_} MB | {value} GB | {_} GB |",
-     "unit": "GB",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/faq.mdx",
-     "line": "先确认套餐：团队版单个文件最大 {value} GB，企业版单个文件最大 {_} GB",
-     "unit": "GB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Max file size | {_} MB | {value} GB | {_} GB |",
-     "unit": "GB",
-     "column": "Team"
-    }
-   ],
-   "terms": [
-    "单个文件",
-    "max file size"
-   ]
-  },
-  {
-   "id": "ent-file",
-   "scope": "单个文件上限 · 企业版",
-   "policy": "ent-file",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 单个文件上限 | {_} MB | {_} GB | {value} GB |",
-     "unit": "GB",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/faq.mdx",
-     "line": "先确认套餐：团队版单个文件最大 {_} GB，企业版单个文件最大 {value} GB",
-     "unit": "GB"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "| Max file size | {_} MB | {_} GB | {value} GB |",
-     "unit": "GB",
-     "column": "Enterprise"
-    }
-   ],
-   "terms": [
-    "单个文件",
-    "max file size"
-   ]
-  },
-  {
-   "id": "free-hist",
-   "scope": "历史版本保留 · 入门版",
-   "policy": "free-hist",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 历史版本保留 | {value} 天 | {_} 天 | 无限制 |",
-     "unit": "天",
-     "column": "入门版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "入门版保留最近 {value} 天的历史版本，团队版保留最近 {_} 天的历史版本",
-     "unit": "天"
-    }
-   ],
-   "terms": [
-    "历史版本",
-    "version history"
-   ]
-  },
-  {
-   "id": "team-hist",
-   "scope": "历史版本保留 · 团队版",
-   "policy": "team-hist",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 历史版本保留 | {_} 天 | {value} 天 | 无限制 |",
-     "unit": "天",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/storage.md",
-     "line": "入门版保留最近 {_} 天的历史版本，团队版保留最近 {value} 天的历史版本",
-     "unit": "天"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "Team keeps {value} days of version history",
-     "unit": "days"
-    }
-   ],
-   "terms": [
-    "历史版本",
-    "version history"
-   ]
-  },
-  {
-   "id": "free-auto",
-   "scope": "自动化运行次数 · 入门版",
-   "policy": "free-auto",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 自动化运行次数 | {value} 次/月 | {_} 万次/月 | {_} 万次/月 |",
-     "unit": "次",
-     "column": "入门版"
-    },
-    {
-     "file": "docs/guide/automation.md",
-     "line": "| 入门版 | {value} 次 | {_} 个 | {_} 分钟 |",
-     "unit": "次",
-     "column": "每月运行次数"
-    },
-    {
-     "file": "docs/faq.mdx",
-     "line": "入门版每月可以运行 {value} 次自动化",
-     "unit": "次"
-    }
-   ],
-   "terms": [
-    "自动化",
-    "运行次数",
-    "automation runs"
-   ]
-  },
-  {
-   "id": "team-auto",
-   "scope": "自动化运行次数 · 团队版",
-   "policy": "team-auto",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 自动化运行次数 | {_} 次/月 | {value} 万次/月 | {_} 万次/月 |",
-     "unit": "万次",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/automation.md",
-     "line": "| 团队版 | {value} 次 | {_} 个 | {_} 分钟 |",
-     "unit": "次",
-     "column": "每月运行次数"
-    }
-   ],
-   "terms": [
-    "自动化",
-    "运行次数",
-    "automation runs"
-   ]
-  },
-  {
-   "id": "ent-auto",
-   "scope": "自动化运行次数 · 企业版",
-   "policy": "ent-auto",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 自动化运行次数 | {_} 次/月 | {_} 万次/月 | {value} 万次/月 |",
-     "unit": "万次",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/automation.md",
-     "line": "| 企业版 | {value} 次 | {_} 个 | {_} 分钟 |",
-     "unit": "次",
-     "column": "每月运行次数"
-    }
-   ],
-   "terms": [
-    "自动化",
-    "运行次数",
-    "automation runs"
-   ]
-  },
-  {
-   "id": "free-guest",
-   "scope": "访客人数 · 入门版",
-   "policy": "free-guest",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 访客人数 | {value} 位 | {_} 位 | {_} 位 |",
-     "unit": "位",
-     "column": "入门版"
-    },
-    {
-     "file": "docs/guide/members.md",
-     "line": "入门版最多邀请 {value} 位访客，团队版最多邀请 {_} 位访客，企业版最多邀请 {_} 位访客",
-     "unit": "位"
-    }
-   ],
-   "terms": [
-    "访客",
-    "guests"
-   ]
-  },
-  {
-   "id": "team-guest",
-   "scope": "访客人数 · 团队版",
-   "policy": "team-guest",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 访客人数 | {_} 位 | {value} 位 | {_} 位 |",
-     "unit": "位",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/members.md",
-     "line": "入门版最多邀请 {_} 位访客，团队版最多邀请 {value} 位访客，企业版最多邀请 {_} 位访客",
-     "unit": "位"
-    }
-   ],
-   "terms": [
-    "访客",
-    "guests"
-   ]
-  },
-  {
-   "id": "ent-guest",
-   "scope": "访客人数 · 企业版",
-   "policy": "ent-guest",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 访客人数 | {_} 位 | {_} 位 | {value} 位 |",
-     "unit": "位",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/members.md",
-     "line": "入门版最多邀请 {_} 位访客，团队版最多邀请 {_} 位访客，企业版最多邀请 {value} 位访客",
-     "unit": "位"
-    }
-   ],
-   "terms": [
-    "访客",
-    "guests"
-   ]
-  },
-  {
-   "id": "team-log",
-   "scope": "审计日志保留 · 团队版",
-   "policy": "team-log",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 审计日志保留 | 不提供 | {value} 天 | {_} 天 |",
-     "unit": "天",
-     "column": "团队版"
-    },
-    {
-     "file": "docs/guide/security.md",
-     "line": "团队版保留 {value} 天审计日志",
-     "unit": "天"
-    }
-   ],
-   "terms": [
-    "审计日志"
-   ]
-  },
-  {
-   "id": "ent-log",
-   "scope": "审计日志保留 · 企业版",
-   "policy": "ent-log",
-   "sources": [
-    {
-     "file": "docs/pricing.md",
-     "line": "| 审计日志保留 | 不提供 | {_} 天 | {value} 天 |",
-     "unit": "天",
-     "column": "企业版"
-    },
-    {
-     "file": "docs/guide/security.md",
-     "line": "企业版保留 {value} 天审计日志",
-     "unit": "天"
-    }
-   ],
-   "terms": [
-    "审计日志"
-   ]
-  },
-  {
-   "id": "trash",
-   "scope": "回收站保留时间",
-   "policy": "trash",
-   "sources": [
-    {
-     "file": "docs/guide/storage.md",
-     "line": "删除的文件会在回收站保留 {value} 天，之后无法恢复",
-     "unit": "天"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "Deleted files stay in the trash for {value} days",
-     "unit": "days"
-    }
-   ],
-   "terms": [
-    "回收站",
-    "trash"
-   ]
-  },
-  {
-   "id": "refund",
-   "scope": "年付退款期限",
-   "policy": "refund",
-   "sources": [
-    {
-     "file": "docs/guide/billing.md",
-     "line": "年付套餐在付款后 {value} 天内可以申请全额退款",
-     "unit": "天"
-    },
-    {
-     "file": "docs/en/limits.md",
-     "line": "Annual plans can be refunded within {value} days of payment",
-     "unit": "days"
-    }
-   ],
-   "terms": [
-    "退款",
-    "refund"
-   ]
-  }
- ]
 }
