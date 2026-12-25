@@ -4,10 +4,10 @@
     {
       "id": "pro-storage",
       "name": "专业版最大磁盘",
-      "value": 60,
+      "value": 64,
       "unit": "TB",
       "owner": "产品负责人（示例）",
-      "reason": "首次登记"
+      "reason": "专业版扩容，磁盘上限提升"
     },
     {
       "id": "free-storage",
