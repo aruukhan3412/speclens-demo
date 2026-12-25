@@ -243,7 +243,7 @@ class SourceFiles(Case):
 
 class Draft(unittest.TestCase):
     def test_rejections(self):
-        packet = json.loads((ROOT / 'skills/speclens/example.json').read_text(encoding='utf8'))
+        packet = json.loads((ROOT / 'tests/example.json').read_text(encoding='utf8'))
         fixture = ROOT / 'tests/fixture'
         self.assertTrue(compile_draft(fixture, packet)['rules'])
         first = packet['items'][0]

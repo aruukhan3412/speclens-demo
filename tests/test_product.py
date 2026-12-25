@@ -53,7 +53,7 @@ class Product(unittest.TestCase):
             self.assertEqual([r['id'] for r in json.loads(files['report.json']) if r['blocking']], [expected])
 
     def test_draft_roundtrip_and_rejections(self):
-        packet = json.loads((ROOT/'skills/speclens/example.json').read_text(encoding='utf8'))
+        packet = json.loads((ROOT/'tests/example.json').read_text(encoding='utf8'))
         config = compile_draft(FIXTURE,packet)
         with tempfile.TemporaryDirectory() as tmp:
             a,b = Path(tmp)/'a',Path(tmp)/'b'
