@@ -112,7 +112,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.3.0'
+VERSION = '1.5.1'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):

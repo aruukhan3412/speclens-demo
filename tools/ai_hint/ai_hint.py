@@ -49,7 +49,11 @@ problem 用一句话说清哪里矛盾，suggestion 用一句话说明该核对�
 
 
 class Skip(Exception):
-    """A reason to stop that a reader should see."""
+    """There is nothing for the AI to do, so nobody needs a comment."""
+
+
+class Unfinished(Exception):
+    """The AI should have checked this change and did not. Readers must see that, or silence looks like a pass."""
 
 
 def documents(root):
@@ -189,18 +193,18 @@ def ask(text, key, model):
         try:
             reply = send('https://api.deepseek.com/chat/completions', body, headers)
         except urllib.error.HTTPError as error:
-            raise Skip(f'{REASONS.get(error.code, "AI 服务暂时不可用")}（{error.code}）') from None
+            raise Unfinished(f'{REASONS.get(error.code, "AI 服务暂时不可用")}（{error.code}）') from None
         except OSError:
-            raise Skip('连接不上 AI 服务') from None
+            raise Unfinished('连接不上 AI 服务') from None
         answer = reply['choices'][0]
         if answer['finish_reason'] == 'length':
-            raise Skip('文档太长，AI 没有答完')
+            raise Unfinished('文档太长，AI 没有答完')
         if answer['finish_reason'] != 'stop':
-            raise Skip('AI 没有给出完整回答')
+            raise Unfinished('AI 没有给出完整回答')
         hints = read(answer['message']['content'])
         if hints is not None:
             return hints, reply.get('usage', {})
-    raise Skip('AI 的回答格式不对')
+    raise Unfinished('AI 的回答格式不对')
 
 
 def locate(quote, text):
@@ -288,7 +292,8 @@ def comment(body, repo, number, token, only_update=False):
     while True:
         found = send(f'{api}/repos/{repo}/issues/{number}/comments?per_page=100&page={page}', None, headers, 'GET')
         for c in found:
-            if c['body'].startswith(MARK) and c['user']['login'] == 'github-actions[bot]':
+            author = (c.get('user') or {}).get('login')  # a deleted account has no user
+            if (c.get('body') or '').startswith(MARK) and author == 'github-actions[bot]':
                 return send(f'{api}/repos/{repo}/issues/comments/{c["id"]}', {'body': body}, headers, 'PATCH')
         if len(found) < 100:
             break
@@ -306,7 +311,7 @@ def check(root, base_root, key, model):
     sent, left = choose(docs, base)
     unread = [n for n in left if docs[n] != base.get(n)]
     if not any(docs[n] != base.get(n) for n in sent) and not set(base) - set(docs):
-        raise Skip('这次改动的文档太长，没有检查')
+        raise Unfinished('这次改动的文档太长，没有检查')
     text = question(docs, base, sent, load(root, 'policies.json').get('policies', []))
     hints, usage = ask(text, key, model)
     kept, dropped = verify(hints, {n: docs[n] for n in sent}, base, patterns(root), ignored(root))
@@ -320,24 +325,32 @@ def main():
     parser.add_argument('--base', required=True)
     args = parser.parse_args()
     env = os.environ
-    skipped = False
+    skipped, unfinished = False, ''
     try:
         body = check(args.root, args.base, env.get('DEEPSEEK_API_KEY', '').strip(), env.get('SPECLENS_AI_MODEL') or MODEL)
     except Skip as reason:
-        skipped, body = True, f'{MARK}\n### AI 提醒\n\n本次没有结果：{reason}。规则检查不受影响。'
+        skipped, body = True, f'{MARK}\n### AI 提醒\n\n本次没有运行：{reason}。规则检查不受影响。'
+    except Unfinished as reason:
+        unfinished = str(reason)
     except Exception as error:
         # Only the type: a message could carry document text or request details.
-        skipped, body = True, f'{MARK}\n### AI 提醒\n\n本次没有结果：程序出错（{type(error).__name__}）。规则检查不受影响。'
+        unfinished = f'程序出错（{type(error).__name__}）'
+    if unfinished:
+        body = (
+            f'{MARK}\n### ⚠️ AI 提醒：本次没有完成检查\n\n原因：{unfinished}。\n\n'
+            '这不代表文档没有问题，请人工查看本次改动，或稍后重新运行。规则检查不受影响。'
+        )
+        print(f'::warning::AI 提醒没有完成检查：{unfinished}')
     print(body)
     if env.get('GITHUB_STEP_SUMMARY'):
         with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as f:
             f.write(body + '\n')
     if env.get('PR_NUMBER') and env.get('GITHUB_TOKEN'):
         try:
-            # After a skipped run an old comment is replaced, so that it cannot be mistaken for this push.
+            # A skipped run only replaces an old comment, so that it cannot be mistaken for this push.
             comment(body, env['GITHUB_REPOSITORY'], env['PR_NUMBER'], env['GITHUB_TOKEN'], only_update=skipped)
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            print(f'::notice::AI 提醒没能写进合并请求（{type(error).__name__}），请看本次运行的摘要。')
+        except Exception as error:
+            print(f'::warning::AI 提醒没能写进合并请求（{type(error).__name__}），请看本次运行的摘要。')
     return 0
 
 

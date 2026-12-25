@@ -44,7 +44,7 @@ python -B tools/speclens/discover.py --root 项目目录
 | 扫描更多文件夹 | 顶层加 `"scan": ["blog/**/*.md"]`，默认为已登记文档所在的顶层文件夹 |
 | 数字写在代码或配置文件里 | 直接登记那一行，如 `"line": "maxSize: '{value} TB',"`。同样的写法出现多次时，用 `"after": ["name: 'Pro',"]` 指定从哪里往后找 |
 | 文档引用 JSON 数据，如 `{limits.pro.disk}` | 顶层加 `"variables": {"limits": "data/limits.json"}` |
-| 先试用，不拦截 | 顶层加 `"mode": "trial"`，合并后生效 |
+| 先试用，不拦截 | 顶层加 `"mode": "trial"`，合并后生效，此后的错误只提示、不拦截 |
 | 更严格 | 顶层加 `"mode": "strict"`，登记的语句减少或上下文有变时也要求复核 |
 
 `10 万次`、`10k`、`$2 million` 会自动换算。1 TB 等于 1000 GB，写成 1024 GB 视为不一致。不同货币不换算。代码文件支持常见的前端、JSON、YAML、TOML、HTML 格式，按行读取，不运行代码。
@@ -115,6 +115,7 @@ python -B tools/speclens/discover.py --root 项目目录
 复制 `.github/workflows/ai-hint.yml` 与 `tools/ai_hint/`，在仓库 Settings → Secrets and variables → Actions 中新建 `DEEPSEEK_API_KEY`。没有设置时自动跳过。
 
 - 只留言，不阻止合并。请勿设为必需检查。
+- 出错、余额不足或文档太长时，会留言“本次没有完成检查”，请人工查看。
 - 引用的原文由程序核对，找不到的不显示；最多列出 10 条。结论仍需人工确认。
 - 文档内容会发送给 DeepSeek，按用量收费。内部文档请先取得许可。
 - 来自复刻仓库的请求不会运行，也接触不到密钥。有写入权限的成员可以读取密钥。
