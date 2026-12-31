@@ -1,0 +1,388 @@
+{
+ "source": "supabase/supabase@18c714d4d54b7b7a6ac77217a416e4643945b880",
+ "groups": [
+  {
+   "name": "billing",
+   "pages": [
+    "apps/docs/content/guides/platform/billing-faq.mdx",
+    "apps/docs/content/guides/platform/billing-on-supabase.mdx",
+    "apps/docs/content/guides/platform/cost-control.mdx",
+    "apps/docs/content/guides/platform/credits.mdx",
+    "apps/docs/content/guides/platform/compute-and-disk.mdx",
+    "apps/docs/content/guides/platform/free-project-pausing.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/disk-size.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/egress.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/storage-size.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/edge-function-invocations.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/monthly-active-users.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/point-in-time-recovery.mdx",
+    "apps/docs/content/guides/platform/manage-your-usage/custom-domains.mdx",
+    "apps/docs/content/guides/platform/your-monthly-invoice.mdx",
+    "apps/docs/content/guides/platform/database-size.mdx"
+   ]
+  },
+  {
+   "name": "projects",
+   "pages": [
+    "apps/docs/content/guides/platform/backups.mdx",
+    "apps/docs/content/guides/platform/delete-project.mdx",
+    "apps/docs/content/guides/platform/clone-project.mdx",
+    "apps/docs/content/guides/platform/free-project-pausing.mdx",
+    "apps/docs/content/guides/platform/project-transfer.mdx",
+    "apps/docs/content/guides/platform/project-transfer/*.mdx",
+    "apps/docs/content/guides/platform/database-size.mdx"
+   ]
+  },
+  {
+   "name": "storage",
+   "pages": [
+    "apps/docs/content/guides/storage/pricing.mdx",
+    "apps/docs/content/guides/storage/uploads/*.mdx",
+    "apps/docs/content/guides/storage/serving/*.mdx",
+    "apps/docs/content/guides/storage/cdn/*.mdx",
+    "apps/docs/content/guides/storage/buckets/*.mdx"
+   ]
+  },
+  {
+   "name": "functions",
+   "pages": [
+    "apps/docs/content/guides/functions/limits.mdx",
+    "apps/docs/content/guides/functions/pricing.mdx",
+    "apps/docs/content/guides/functions/architecture.mdx",
+    "apps/docs/content/guides/functions/status-codes.mdx",
+    "apps/docs/content/guides/functions/error-codes.mdx",
+    "apps/docs/content/guides/functions/background-tasks.mdx",
+    "apps/docs/content/guides/functions/ephemeral-storage.mdx",
+    "apps/docs/content/guides/functions/secrets.mdx",
+    "apps/docs/content/guides/functions/websockets.mdx",
+    "apps/docs/content/guides/functions/auth*.mdx",
+    "apps/docs/content/guides/functions/deploy.mdx",
+    "apps/docs/content/guides/functions/regional-invocation.mdx",
+    "apps/docs/content/guides/functions/function-configuration.mdx",
+    "apps/docs/content/guides/functions/logging.mdx",
+    "apps/docs/content/guides/functions/recursive-functions.mdx"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "jwt",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/functions/auth-headers.mdx",
+      "line": 33,
+      "text": "Publishable and secret keys are not JWTs, but the check still accepts them in the `Authorization` header, so callers that send one there reach your handler."
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/functions/error-codes.mdx",
+      "line": 212,
+      "text": "**Cause:** The Edge Function has JWT verification enabled, but the `Authorization` header does not contain an `ES256 | RS256 | HS256` token."
+     }
+    ]
+   ],
+   "group": "functions"
+  },
+  {
+   "id": "resume",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/platform/delete-project.mdx",
+      "line": 84,
+      "text": "- **Quick recovery** — Resume the project at any time without data loss"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/platform/free-project-pausing.mdx",
+      "line": 30,
+      "text": "You can restore a paused project for up to 1 year after it was paused:"
+     }
+    ]
+   ],
+   "group": "projects"
+  },
+  {
+   "id": "putobject",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/uploads/standard-uploads.mdx",
+      "line": 10,
+      "text": "Standard uploads suit files up to 6 MB. For larger files, use [resumable uploads](/docs/guides/storage/uploads/resumable-uploads), which are more reliable. A st"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/uploads/s3-uploads.mdx",
+      "line": 20,
+      "text": "Use `PutObject` to upload smaller files, where retrying the entire upload won't be an issue. The maximum file size on paid plans is 500 GB."
+     },
+     {
+      "file": "apps/docs/content/guides/storage/uploads/s3-uploads.mdx",
+      "line": 18,
+      "text": "The `PutObject` action uploads the file in a single request. This matches the behavior of the Supabase SDK [Standard Upload](/docs/guides/storage/uploads/standa"
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "query-string",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 10,
+      "text": "Moreover, the Smart CDN achieves a greater cache hit rate by shielding the origin server from asset requests that remain unchanged, even when different query st"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 36,
+      "text": "If you need to ensure assets refresh directly from the origin server and bypass the cache, you can achieve this by adding a unique query string such as `cacheNo"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 38,
+      "text": "For instance, you can use a URL like `/storage/v1/object/sign/profile-pictures/cat.jpg?cacheNonce=1` with a long browser cache (e.g., 1 year). To update the pic"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 44,
+      "text": "Unlike public bucket URLs, each signed URL contains a unique token query parameter (`?token=...`). Smart CDN treats each unique token as a separate cache key, m"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 48,
+      "text": "- If you generate a new signed URL on every request, the cache will never be warm and every request hits the origin."
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "cache-hit",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/serving/bandwidth.mdx",
+      "line": 21,
+      "text": "(log_attributes['response.headers.cf_cache_status'] = 'HIT') as cached,"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/cdn/metrics.mdx",
+      "line": 8,
+      "text": "Cache hits can be determined via the `log_attributes['response.headers.cf_cache_status']` key in [Query logs with SQL](/docs/guides/observability/advanced-log-f"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/cdn/fundamentals.mdx",
+      "line": 39,
+      "text": "When you measure cache hits in your logs, `STALE`, `REVALIDATED`, and `UPDATING` also count as hits. For how to query them, see [Cache metrics](/docs/guides/sto"
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "restore-1gb",
+   "verdict": "没有写全",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/platform/free-project-pausing.mdx",
+      "line": 30,
+      "text": "You can restore a paused project for up to 1 year after it was paused:"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/platform/project-transfer/pause-project.mdx",
+      "line": 35,
+      "text": "On the Free Plan, you can resume a paused project only if its database is 1 GB or smaller. To resume a larger project, first transfer the paused project to an o"
+     }
+    ]
+   ],
+   "group": "projects"
+  },
+  {
+   "id": "signed-expiry",
+   "verdict": "没有写全",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/buckets/fundamentals.mdx",
+      "line": 17,
+      "text": "| [Private](#private-buckets) | Downloads with the user's JWT are subject to RLS policies. A signed URL gives access until it expires. | Subject to RLS policies"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/security/access-control.mdx",
+      "line": 22,
+      "text": "| Download or upload through a signed URL            | Allowed until it expires | Allowed until it expires                    |"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 53,
+      "text": "Token expiry (`expiresIn`) and the object's response cache TTL (`cacheControl`) are independent. Once a response is cached at the edge, that cached response can"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 50,
+      "text": "- Revoking or expiring a token does not purge its CDN cache entry. The cached response persists at the edge until the cache duration expires."
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "revoke",
+   "verdict": "没有写全",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/uploads/faq.mdx",
+      "line": 29,
+      "text": "You can't revoke a single signed URL. To revoke all signed URLs (upload and download), rotate and revoke the [Storage signing key](/docs/guides/storage/security"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/cdn/smart-cdn.mdx",
+      "line": 50,
+      "text": "- Revoking or expiring a token does not purge its CDN cache entry. The cached response persists at the edge until the cache duration expires."
+     },
+     {
+      "file": "apps/docs/content/guides/storage/security/signing-keys.mdx",
+      "line": 28,
+      "text": "After revoking a key, previously accessed signed URLs can still be served from the CDN cache. If you need to ensure that all previously cached signed URLs are i"
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "key-type",
+   "verdict": "没有写全",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/functions/auth.mdx",
+      "line": 71,
+      "text": "Cron jobs, workers, `pg_net`, and other Edge Functions make calls with a secret key on the `apikey` header rather than a user JWT. To accept the key:"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/functions/recursive-functions.mdx",
+      "line": 106,
+      "text": "apikey: SUPABASE_DEFAULT_PUBLISHABLE_KEY,"
+     }
+    ]
+   ],
+   "group": "functions"
+  },
+  {
+   "id": "disk-shrink",
+   "verdict": "误报",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/platform/compute-and-disk.mdx",
+      "line": 176,
+      "text": "- You can increase disk size but cannot decrease it."
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/platform/database-size.mdx",
+      "line": 219,
+      "text": "Disks don't automatically downsize during normal operation. Once you have [reduced your database size](/docs/guides/platform/database-size#database-size), they "
+     },
+     {
+      "file": "apps/docs/content/guides/platform/upgrading.mdx",
+      "line": 93,
+      "text": "When upgrading, the Supabase platform will \"right-size\" your disk based on the current size of the database. For example, if your database is 100GB in size, and"
+     },
+     {
+      "file": "apps/docs/content/guides/platform/manage-your-usage/disk-size.mdx",
+      "line": 136,
+      "text": "To see how you can downsize your disk, refer to [Reducing disk size](/docs/guides/platform/database-size#reducing-disk-size). If disk usage doesn't drop after y"
+     }
+    ]
+   ],
+   "group": "billing"
+  },
+  {
+   "id": "paid-pause",
+   "verdict": "误报",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/platform/free-project-pausing.mdx",
+      "line": 10,
+      "text": "Projects under a paid plan cannot be paused and are not subject to automatic pausing for inactivity. To pause a project currently under a paid plan, first trans"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/platform/billing-faq.mdx",
+      "line": 132,
+      "text": "- Pausing projects"
+     },
+     {
+      "file": "apps/docs/content/guides/platform/billing-faq.mdx",
+      "line": 130,
+      "text": "The Fair Use Policy is applied through service restrictions. This could mean:"
+     }
+    ]
+   ],
+   "group": "billing"
+  },
+  {
+   "id": "resumable-24h",
+   "verdict": "误报",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/uploads/resumable-uploads.mdx",
+      "line": 323,
+      "text": "Storage creates a new upload URL for each upload, even for uploads to the same path. Each upload URL is valid for **up to 24 hours**. If the upload doesn't fini"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/uploads/faq.mdx",
+      "line": 35,
+      "text": "Yes. An upload can complete after the expiry if the final request was initiated and verified before the expiry time."
+     }
+    ]
+   ],
+   "group": "storage"
+  }
+ ]
+}

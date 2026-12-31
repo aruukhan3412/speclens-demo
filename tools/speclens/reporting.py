@@ -6,7 +6,7 @@ import re
 import policy
 from documents import PATH
 from facts import value_key
-from review import context_label, failing
+from review import broken, context_label, failing
 
 LABELS = dict(
     policy='与已批准的标准值不符或标准值变更待确认',
@@ -150,7 +150,8 @@ LIFECYCLE = dict(introduced='本次新增', persistent='此前已存在', observ
 
 def needs_attention(row):
     return bool(
-        row.get('hints')
+        broken(row)
+        or row.get('hints')
         or row.get('context')
         or row.get('lost')
         or row.get('rewritten')
@@ -160,6 +161,7 @@ def needs_attention(row):
     )
 
 
+ON_TRIAL = '这条规则正在试用，只提示，不阻止合并。确认没有误报后，可在 speclens.json 中删除该规则的 trial。'
 EXCUSED = '已写明原因，尚未审核'
 NOT_APPROVED = '原因由提交者填写，程序不核实是否有人批准，请负责人审核。'
 CONFIRM = '请撤回这些改动；如确有需要，请在 speclens.json 的 approvals 中添加 {"rule": "检查设置", "reason": "原因"}，由负责人审核。'
@@ -176,7 +178,7 @@ def verdict(rows, maybe=(), extra=(), held=()):
 
 
 def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), unclear=(), held=(), reason=''):
-    bad = [r for r in rows if failing(r)]
+    bad = [r for r in rows if broken(r)]
     level, title = verdict(rows, maybe, [*guarded, *weaker], held)
     lines = [
         '## SpecLens 文档检查',
@@ -190,7 +192,7 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
         guard = row['prior_rule_on_current']
         old = guard and guard['state'] != 'match' and row['current']['state'] == 'match'
         lines += [
-            f'### ❌ {cell((row["current"] or row["before"])["scope"])}：{"规则已变更，但按原规则检查未通过" if old else LABELS[row["status"]]}',
+            f'### {"⚠️ 试用规则 · " if row.get("trial") else "❌ "}{cell((row["current"] or row["before"])["scope"])}：{"规则已变更，但按原规则检查未通过" if old else LABELS[row["status"]]}',
             '',
         ]
         if (row.get('policy') or {}).get('problem'):
@@ -203,6 +205,8 @@ def summary(rows, maybe=(), info=None, trial=False, guarded=(), weaker=(), uncle
         else:
             lines.append('本次变更删除了该规则，请确认是否符合预期。')
         lines += ['', '**处理方法**：' + cell(advice(row), 400), '']
+        if row.get('trial'):
+            lines += [ON_TRIAL, '']
     if held:
         lines += ['### ❌ 检查设置的改动需要写明原因', ''] + [f'- {cell(x)}' for x in held]
         lines += ['', '**处理方法**：' + cell(CONFIRM, 400), '']
@@ -320,15 +324,16 @@ def marks(rows, maybe=(), held=(), reason=''):
         yield f'::error file=speclens.json,line=1,title={prop("SpecLens：检查设置的改动需要写明原因")}::{esc(x)}'
     if reason:
         yield f'::warning file=speclens.json,line=1,title={prop("SpecLens：" + EXCUSED)}::{esc("检查设置：" + reason)}'
-    for x in (r['policy'] for r in rows if (r.get('policy') or {}).get('changed')):
-        yield f'::{"error" if x["blocking"] else "warning"} file={policy.FILE},line=1,title={prop("SpecLens：标准值变更，请负责人确认")}::{esc(x["problem"] or x["name"] + "由 " + x["before"] + " 改为 " + x["raw"] + "。原因：" + x["reason"])}'
+    for x in (dict(r['policy'], trial=r.get('trial')) for r in rows if (r.get('policy') or {}).get('changed')):
+        yield f'::{"error" if x["blocking"] and not x.get("trial") else "warning"} file={policy.FILE},line=1,title={prop("SpecLens：标准值变更，请负责人确认")}::{esc(x["problem"] or x["name"] + "由 " + x["before"] + " 改为 " + x["raw"] + "。原因：" + x["reason"])}'
     for row in rows:
         for h in row.get('context', ()):
-            level = 'error' if h['blocking'] else 'warning'
+            level = 'error' if h['blocking'] and not row.get('trial') else 'warning'
             yield f'::{level} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：" + row["current"]["scope"])}::{esc(context_label(h))}'
-        if not failing(row) or row['status'] == 'context_review':
+        if not broken(row) or row['status'] == 'context_review':
             continue
         name = (row['current'] or row['before'])['scope']
+        worst = 'warning' if row.get('trial') else 'error'
         hits = explain(row)
         same = len({h.get('value') for h, _ in hits if 'value' in h}) < 2
         for h, note in hits:
@@ -338,17 +343,21 @@ def marks(rows, maybe=(), held=(), reason=''):
                 continue
             if row['status'] == 'policy':
                 if note == '**与标准值不符**':
-                    yield f'::error file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：" + name + " 与标准值不符")}::{esc("此处为 " + h["raw"] + "，标准值为 " + row["policy"]["raw"])}'
+                    yield f'::{worst} file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：" + name + " 与标准值不符")}::{esc("此处为 " + h["raw"] + "，标准值为 " + row["policy"]["raw"])}'
                 continue
             rest = '；'.join(f'{x["file"]} 中为 {shown(x)}' for x, _ in hits if x is not h)
             text = f'此处为 {shown(h)}，{rest}' if 'error' not in h else shown(h)
             if note == '**与标准值不符**':  # the other pages may be wrong too, so name the value to use
                 text = f'此处为 {shown(h)}，标准值为 {row["policy"]["raw"]}'
             # A page that agrees with the approved value is shown for comparison, not as a mistake.
-            fine = h.get('note') == '未找到对应语句' or note == '与标准值一致' and any(n == '**与标准值不符**' for _, n in hits)
-            yield f'::{"notice" if fine else "error"} file={prop(h["file"])},line={h.get("line", 1)},title={prop("SpecLens：" + name + " " + note.strip("*"))}::{esc(text)}'
+            fine = (
+                h.get('note') == '未找到对应语句'
+                or note == '与标准值一致'
+                and any(n == '**与标准值不符**' for _, n in hits)
+            )
+            yield f'::{"notice" if fine else worst} file={prop(h["file"])},line={h.get("line", 1)},title={prop("SpecLens：" + name + " " + note.strip("*"))}::{esc(text)}'
     for row in rows:
-        for h in () if failing(row) else row.get('rewritten', ()):
+        for h in () if broken(row) else row.get('rewritten', ()):
             if PATH.fullmatch(h['file']):
                 yield f'::warning file={prop(h["file"])},line={h["line"]},title={prop("SpecLens：表述已调整，请确认含义")}::{esc("原句：" + h["old"] + "；现句：" + h["new"])}'
     for row in rows:
@@ -365,12 +374,22 @@ def coverage_table(rows):
     out = [
         '<section><h2>产品规则覆盖情况</h2><p>每行列出登记来源。提示和未登记内容仍需单独查看。</p>'
         '<table role="table"><thead><tr role="row">'
-        + ''.join(f'<th scope="col" role="columnheader">{x}</th>' for x in ('产品规则', '标准值', '来源与原值', '检查结果'))
+        + ''.join(
+            f'<th scope="col" role="columnheader">{x}</th>' for x in ('产品规则', '标准值', '来源与原值', '检查结果')
+        )
         + '</tr></thead><tbody role="rowgroup">'
     ]
     for row in rows:
         facts = [f'{e(h["file"])} · {e(h.get("raw", "未核实"))}' for h in (row['current'] or {}).get('evidence', [])]
-        result = '未通过' if failing(row) else '有提示' if needs_attention(row) else LABELS[row['status']]
+        result = (
+            '试用中，发现问题'
+            if broken(row) and row.get('trial')
+            else '未通过'
+            if broken(row)
+            else '有提示'
+            if needs_attention(row)
+            else LABELS[row['status']]
+        )
         out.append(
             f'<tr role="row"><th scope="row" role="rowheader">{e(title_of(row))}</th>'
             f'<td role="cell" data-name="标准值">{e((row.get("policy") or {}).get("raw") or "未登记")}</td>'
@@ -382,10 +401,12 @@ def coverage_table(rows):
 def rule_section(row):
     """One rule: what is wrong, what to do next, and the sentences it was read from."""
     e = lambda v: html.escape(str(v))
-    bad, guard = failing(row), row['prior_rule_on_current']
+    bad, guard = broken(row), row['prior_rule_on_current']
     old = guard and guard['state'] != 'match' and row['current']['state'] == 'match'
     label = '规则已变更，但按原规则检查未通过' if bad and old else LABELS[row['status']]
-    parts = [f"""<section{' class="bad"' if bad else ''}><h2>{e(title_of(row))}：{label}</h2>"""]
+    parts = [
+        f"""<section{(' class="note"' if row.get('trial') else ' class="bad"') if bad else ''}><h2>{'试用规则 · ' if row.get('trial') else ''}{e(title_of(row))}：{label}</h2>"""
+    ]
     if (row.get('policy') or {}).get('problem'):
         parts.append(f'<p><b>标准值 {e(row["policy"]["raw"])}</b> {e(row["policy"]["problem"])}</p>')
     for h in row.get('context', ()):
@@ -393,14 +414,23 @@ def rule_section(row):
         parts.append(f'<p><b>{level}</b> {e(h["file"])} 第 {h["line"]} 行 · {e(context_label(h))}</p>')
     if bad:
         parts.append(f'<p class="todo"><b>处理方法</b>：{e(advice(row))}</p>')
-    for name, key in [('当前文档', 'current'), ('此前版本', 'before'), ('按原规则检查当前文档', 'prior_rule_on_current')]:
+        parts += [f'<p>{e(ON_TRIAL)}</p>'] if row.get('trial') else []
+    for name, key in [
+        ('当前文档', 'current'),
+        ('此前版本', 'before'),
+        ('按原规则检查当前文档', 'prior_rule_on_current'),
+    ]:
         result = row[key]
         if not result:
             continue
         opened = bad and (key == 'current' or key == 'prior_rule_on_current' and old)
-        parts.append(f'<details{" open" if opened else ""}><summary>{name}：{STATES[result["state"]]}</summary><article>')
+        parts.append(
+            f'<details{" open" if opened else ""}><summary>{name}：{STATES[result["state"]]}</summary><article>'
+        )
         notes = (
-            {(h['file'], h.get('line')): note.strip('*') for h, note in explain(row)} if key == 'current' and bad else {}
+            {(h['file'], h.get('line')): note.strip('*') for h, note in explain(row)}
+            if key == 'current' and bad
+            else {}
         )
         for h in result['evidence']:
             note = notes.get((h['file'], h.get('line')), '')
@@ -415,7 +445,7 @@ def rule_section(row):
 def report(rows, maybe=(), info=(), trial=False, notices=(), held=(), reason='', unclear=()):
     """The same findings as the Markdown summary, in the same order: what blocks, what to confirm, then the rest."""
     e = lambda v: html.escape(str(v))
-    bad, good = [r for r in rows if failing(r)], [r for r in rows if not failing(r)]
+    bad, good = [r for r in rows if broken(r)], [r for r in rows if not broken(r)]
     parts = [
         '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpecLens 文档检查</title><style>'
         + STYLE
@@ -450,11 +480,9 @@ def report(rows, maybe=(), info=(), trial=False, notices=(), held=(), reason='',
             ]
             parts.append('</article>')
         parts.append('</section>')
-    again = [(r, h) for r in rows if not failing(r) for h in r.get('rewritten', ())]
+    again = [(r, h) for r in rows if not broken(r) for h in r.get('rewritten', ())]
     if again:
-        parts.append(
-            '<section class="note"><h2>表述已调整（数值未变，请确认含义是否一致）</h2><article>'
-        )
+        parts.append('<section class="note"><h2>表述已调整（数值未变，请确认含义是否一致）</h2><article>')
         parts += [
             f'<div><small>{e(h["file"])} 第 {e(h["line"])} 行 · <b>{e(r["current"]["scope"])}</b></small><br>原句：{e(h["old"])}<br>现句：{e(h["new"])}</div>'
             for r, h in again

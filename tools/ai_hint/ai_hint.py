@@ -5,7 +5,9 @@ Exit code 1 means that readers could not be told the result: the comment was not
 Standard library only. The key is read from DEEPSEEK_API_KEY and is never printed."""
 
 import argparse
+import concurrent.futures
 import difflib
+import hashlib
 import html
 import http.client
 import json
@@ -17,9 +19,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I does not look beside this file
+import steps
+from steps import flat, locate
+
 MARK = '<!-- speclens-ai-hint -->'
+ASKED = '<!-- speclens-ai-input:%s -->'
 MODEL = 'deepseek-flash'
 MAX_CHARS = 120_000
+EFFORTS = ('none', 'low', 'high', 'max')
 SECONDS = 900  # for all questions together: the workflow stops at 20 minutes, and then nobody is told
 PAGES = ('.md', '.mdx')
 SKIP = {'node_modules', 'vendor', 'dist', 'build'}
@@ -27,6 +35,9 @@ SKIP = {'node_modules', 'vendor', 'dist', 'build'}
 # It gets room for them, and the limit on what readers see applies after they are removed.
 MAX_ASKED = 30
 MAX_HINTS = 10
+MAX_CHECKED = 20  # the same limit once every hint was checked a second time
+PASSES = 3
+WORKERS = 6
 SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒，不做决定。
 
 只报告同时满足以下条件的问题：
@@ -55,6 +66,10 @@ class Skip(Exception):
     """There is nothing for the AI to do, so nobody needs a comment."""
 
 
+class Same(Exception):
+    """The comment already answers exactly this question. Asking again would only cost."""
+
+
 class Unfinished(Exception):
     """The AI should have checked this change and did not. Readers must see that, or silence looks like a pass."""
 
@@ -67,7 +82,9 @@ def documents(root):
     tops = {'docs'} | {f.split('/')[0] for f in registered if '/' in f and f.endswith(PAGES)}
     scan = load(root, 'speclens.json').get('scan', [])
     found = {p for top in tops for p in (root / top).rglob('*')}
-    found |= {p for x in scan if isinstance(x, str) and x and not x.startswith('/') and '..' not in x for p in root.glob(x)}
+    found |= {
+        p for x in scan if isinstance(x, str) and x and not x.startswith('/') and '..' not in x for p in root.glob(x)
+    }
     names = {p.relative_to(root).as_posix() for p in found if p.suffix in PAGES} | registered
     names = {n for n in names if n in registered or not any(x in SKIP or x.startswith('.') for x in n.split('/'))}
     out = {}
@@ -108,15 +125,16 @@ def ignored(root):
     return [(i['file'], flat(i['text'])) for i in found if isinstance(i, dict) and i.get('file') and i.get('text')]
 
 
-def flat(text):
-    return re.sub(r'\s+', '', text)
-
-
 def choose(docs, base, limit=MAX_CHARS):
-    """Changed pages first, then the rest, whole pages only. Returns what is sent and what is left out."""
-    order = sorted(docs, key=lambda n: (docs[n] == base.get(n), n))
+    """Changed pages first, then the pages closest to the change, whole pages only. Returns what is sent and left out.
+
+    Cutting pages into passages saves more, but in the Supabase documents it lost up to 70 % of the evidence."""
+    changed = [n for n in sorted(docs) if docs[n] != base.get(n)]
+    rest = [n for n in sorted(docs) if docs[n] == base.get(n)]
+    if changed and sum(len(t) for t in docs.values()) > limit:
+        rest = steps.closest(docs, base, changed, rest)
     sent, left, used = [], [], 0
-    for name in order:
+    for name in changed + rest:
         if used + len(docs[name]) > limit:
             left.append(name)
         else:
@@ -193,15 +211,17 @@ def read(content):
         return None
 
 
-def ask(text, key, model):
+def ask(text, key, model, system=SYSTEM, parse=read, until=None, effort=''):
     body = {
         'model': model,
         'max_tokens': 128000,  # reasoning counts too: 100,000 characters of real pages used up 32,000
-        'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': text}],
+        'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': text}],
         'response_format': {'type': 'json_object'},
     }
+    if effort:  # unset: the default of the service
+        body['reasoning_effort'] = effort
     headers = {'content-type': 'application/json', 'authorization': f'Bearer {key}'}
-    until = time.monotonic() + SECONDS
+    until = until or time.monotonic() + SECONDS
     for _ in range(2):  # DeepSeek documents that JSON mode sometimes returns blank content
         try:
             reply = send('https://api.deepseek.com/chat/completions', body, headers, until=until)
@@ -216,23 +236,10 @@ def ask(text, key, model):
             raise Unfinished('文档太长，AI 没有答完')
         if answer['finish_reason'] != 'stop':
             raise Unfinished('AI 没有给出完整回答')
-        hints = read(answer['message']['content'])
-        if hints is not None:
-            return hints, reply.get('usage', {})
+        found = parse(answer['message']['content'])
+        if found is not None:
+            return found, reply.get('usage', {})
     raise Unfinished('AI 的回答格式不对')
-
-
-def locate(quote, text):
-    """Line number of a quotation that really occurs in the document, or None."""
-    wanted = flat(quote)
-    if len(wanted) < 4:
-        return None
-    joined, starts = '', []
-    for number, line in enumerate(text.splitlines(), 1):
-        starts.append((len(joined), number))
-        joined += flat(line)
-    at = joined.find(wanted)
-    return None if at < 0 else [n for s, n in starts if s <= at][-1]
 
 
 def verify(hints, docs, base, known, accepted=()):
@@ -271,67 +278,227 @@ def code(text):
     return '`' + ' '.join(text.split()).replace('`', "'")[:300] + '`'  # a file name may hold line breaks
 
 
-def render(hints, dropped, left, model, changed=()):
-    out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
-    if not hints:
-        out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
-    older = False
-    for n, h in enumerate(hints[:MAX_HINTS], 1):
+def listed(hints, start=1):
+    out, older = [], False
+    for n, h in enumerate(hints, start):
         if not h['new'] and not older:
             older = True  # not caused by this change, so folded away
             out += ['<details><summary>原来就有的矛盾，与本次改动无关</summary>', '']
         out.append(f'**{n}. {plain(h["problem"])}**（{"本次改动带来" if h["new"] else "原来就有"}）')
         out.append('')
-        out += [f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in list(h['places'].items())[:4]]
+        out += [
+            f'- {code(f"{file} 第 {line} 行")}：{code(quote)}' for (file, line), quote in list(h['places'].items())[:4]
+        ]
+        for o in h.get('opinions', ()):
+            out.append(
+                f'- 复查：{o["verdict"]}。{plain(o["reason"])}'
+                if h['verdict'] == steps.UNSURE
+                else f'- 复查：{plain(o["reason"])}'
+            )
+            out += [
+                f'  - 依据 {code(f"{file} 第 {line} 行")}：{code(quote)}' for file, line, quote in o['evidence'][:3]
+            ]
+        out += [f'- 说明：{plain(h["note"])}'] if h.get('note') else []
         out += [f'- 建议：{plain(h["suggestion"])}', '']
-    if older:
-        out += ['</details>', '']
+    return out + (['</details>', ''] if older else [])
+
+
+def render(hints, dropped, left, model, changed=(), notices=(), drafts=()):
+    out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
+    checked = any('verdict' in h for h in hints)
+    refuted = [h for h in hints if h.get('verdict') == steps.WRONG]
+    hints = [h for h in hints if h.get('verdict') != steps.WRONG]
+    limit = MAX_CHECKED if checked else MAX_HINTS
+    if not hints:
+        out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
+    if checked:
+        shown = sorted(hints, key=lambda h: (steps.VERDICTS.index(h['verdict']), not h['new']))[:limit]
+        for verdict in steps.VERDICTS:
+            if group := [h for h in shown if h['verdict'] == verdict]:
+                out += [f'#### {verdict}（{len(group)} 处）', ''] + listed(group, 1 + shown.index(group[0]))
+    else:
+        out += listed(hints[:limit])
+    if refuted:
+        out += [f'<details><summary>复查后认为不是问题的 {len(refuted)} 处（可展开核对）</summary>', '']
+        for h in refuted[:limit]:
+            where = '、'.join(code(f'{file} 第 {line} 行') for file, line in list(h['places'])[:4])
+            out += [f'- {plain(h["problem"])}（{where}）', f'  - 理由：{plain(h["opinions"][0]["reason"])}']
+            out += [f'  - 依据 {code(f"{f} 第 {n} 行")}：{code(q)}' for f, n, q in h['opinions'][0]['evidence'][:3]]
+        out += ['', '</details>', '']
+    if drafts:
+        text = json.dumps(drafts, ensure_ascii=False, indent=2).replace('```', "'''")
+        out += ['<details><summary>可以登记成规则：以后由程序检查，不再调用 AI</summary>', '']
+        out += ['先统一数值，再把下面的内容加进 speclens.json 的 rules。规则从试用开始，只提示、不拦截。', '']
+        out += ['```json', text, '```', '', '</details>', '']
     notes = [f'模型：{plain(model)}。引用的原文已由程序核对，结论由 AI 给出，可能有误，请人工确认。']
     if dropped:
         notes.append(f'另有 {dropped} 条因原文对不上、证据不足、已由规则检查或已登记忽略而没有列出。')
-    if len(hints) > MAX_HINTS:
-        notes.append(f'还有 {len(hints) - MAX_HINTS} 处没有列出，请先处理以上内容。')
+    if len(hints) > limit:
+        notes.append(f'还有 {len(hints) - limit} 处没有列出，请先处理以上内容。')
     if left:
         notes.append(f'文档较多，有 {len(left)} 份没有交给 AI。')
+    notes += notices
     if changed:
         out += ['', f'**注意：这次改动的 {"、".join(code(c) for c in changed[:10])} 因篇幅太长没有检查，请人工查看。**']
     out += ['', '<sub>' + ''.join(notes) + '</sub>']
     return '\n'.join(out)
 
 
-def comment(body, repo, number, token, only_update=False):
-    """One comment for each pull request, rewritten on every push."""
-    api = os.environ.get('GITHUB_API_URL', 'https://api.github.com')
-    headers = {'authorization': f'Bearer {token}', 'accept': 'application/vnd.github+json', 'user-agent': 'speclens'}
+def previous(repo, number, token):
+    """Our own comment in this pull request, or None."""
     page = 1
     while True:
-        found = send(f'{api}/repos/{repo}/issues/{number}/comments?per_page=100&page={page}', None, headers, 'GET')
+        found = send(
+            f'{api()}/repos/{repo}/issues/{number}/comments?per_page=100&page={page}', None, headers(token), 'GET'
+        )
         for c in found:
             author = (c.get('user') or {}).get('login')  # a deleted account has no user
             if (c.get('body') or '').startswith(MARK) and author == 'github-actions[bot]':
-                return send(f'{api}/repos/{repo}/issues/comments/{c["id"]}', {'body': body}, headers, 'PATCH')
+                return c
         if len(found) < 100:
-            break
+            return None
         page += 1
+
+
+def api():
+    return os.environ.get('GITHUB_API_URL', 'https://api.github.com')
+
+
+def headers(token):
+    return {'authorization': f'Bearer {token}', 'accept': 'application/vnd.github+json', 'user-agent': 'speclens'}
+
+
+def comment(body, repo, number, token, only_update=False):
+    """One comment for each pull request, rewritten on every push."""
+    if old := previous(repo, number, token):
+        return send(f'{api()}/repos/{repo}/issues/comments/{old["id"]}', {'body': body}, headers(token), 'PATCH')
     if not only_update:
-        return send(f'{api}/repos/{repo}/issues/{number}/comments', {'body': body}, headers)
+        return send(f'{api()}/repos/{repo}/issues/{number}/comments', {'body': body}, headers(token))
 
 
-def check(root, base_root, key, model):
+def switches(text):
+    """SPECLENS_AI_STEPS is a repository variable, so a pull request cannot change it. "none" asks one question, as before 1.7."""
+    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.STEPS)
+    if chosen == {'none'}:
+        return set()
+    if unknown := chosen - set(steps.STEPS):
+        raise Unfinished(f'SPECLENS_AI_STEPS 中有不认识的步骤：{plain("、".join(sorted(unknown)))}')
+    return chosen
+
+
+def efforts(text):
+    """SPECLENS_AI_EFFORT: one word for all questions, or two as in "low/high" for finding and for checking again.
+    Most of the cost is reasoning: in the run of 25 December it was over 80 %."""
+    parts = [x.strip() for x in (text or '').split('/')]
+    if len(parts) > 2 or any(x and x not in EFFORTS for x in parts):
+        raise Unfinished('SPECLENS_AI_EFFORT 只能是 none、low、high、max，或用斜线隔开的两个')
+    return parts[0], parts[-1]
+
+
+def budget(text):
+    """SPECLENS_AI_CHARS: how many characters of documents one question may hold."""
+    if not (text or '').strip():
+        return MAX_CHARS
+    if not text.strip().isdigit() or not 10_000 <= int(text) <= 1_000_000:
+        raise Unfinished('SPECLENS_AI_CHARS 应为 10000 到 1000000 之间的整数')
+    return int(text)
+
+
+def recheck(pool, hints, docs, key, model, until, effort=''):
+    """Judge every hint next to what the documents say around it. Returns the usage.
+    Two opinions, because one is not enough: in 14 of 258 hints a contradiction was called none the second time."""
+    index, usage = steps.Index(docs), dict(prompt_tokens=0, completion_tokens=0)
+    asked = hints
+    for turn in (0, 1):
+        texts = [steps.recheck_question(h, docs, index, turn) for h in asked]
+        jobs = [pool.submit(ask, t, key, model, steps.RECHECK, steps.read_opinion, until, effort) for t in texts]
+        for h, job in zip(asked, jobs):
+            try:
+                opinion, used = job.result()
+            except Unfinished:
+                opinion, used = None, {}
+            h.setdefault('opinions', []).append(opinion)
+            for name in usage:
+                usage[name] += used.get(name) or 0
+        asked = [h for h in asked if h['opinions'][-1] is None or steps.judge(h['opinions'][-1], docs) != steps.UNSURE]
+    for h in hints:
+        steps.settle(h, docs)
+    return usage
+
+
+def inspect(
+    docs, base, sent, key, model, chosen=frozenset(), policies=(), known=(), accepted=(), verdicts=(), effort=('', '')
+):
+    """Find hints and, where switched on, check each of them again. The comment and the benchmark both use this."""
+    until = time.monotonic() + SECONDS
+    readable = {n: docs[n] for n in sent}
+    # Without later steps the finder may use all the time.
+    finding = until - SECONDS * 0.4 if 'recheck' in chosen else until
+    jobs = [
+        (question(docs, base, order, policies), SYSTEM)
+        for order in steps.orders(sent, PASSES if 'passes' in chosen else 1)
+    ]
+    if 'samples' in chosen and (text := steps.samples(readable, sent, MAX_CHARS)):
+        jobs.append((text, steps.SAMPLES))
+    usage, notices, raw, errors = dict(prompt_tokens=0, completion_tokens=0), [], [], []
+
+    def count(used):
+        for name in usage:
+            usage[name] += used.get(name) or 0
+
+    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+        waiting = [pool.submit(ask, text, key, model, system, read, finding, effort[0]) for text, system in jobs]
+        for job in waiting:
+            try:
+                found, used = job.result()
+            except Unfinished as reason:
+                errors.append(reason)
+                continue
+            raw += found
+            count(used)
+        if len(errors) == len(jobs):
+            raise errors[0]
+        if errors:
+            notices.append(f'AI 共查 {len(jobs)} 次，其中 {len(errors)} 次没有完成。')
+        kept, dropped = verify(raw, readable, base, known, accepted)
+        if len(jobs) > 1:
+            kept = steps.merge(kept)
+        if 'remember' in chosen:
+            kept, silent = steps.recall(kept, docs, verdicts)
+            if silent:
+                notices.append(f'另有 {silent} 处人工已判断为误报，且原文没有变化，不再列出。')
+        if 'recheck' in chosen and kept:
+            count(recheck(pool, kept, docs, key, model, until, effort[1]))
+    unfinished = bool(errors) or any(h.get('note') == steps.INCOMPLETE for h in kept)
+    return dict(hints=kept, dropped=dropped, usage=usage, notices=notices, raw=len(raw), unfinished=unfinished)
+
+
+def check(root, base_root, key, model, options=None, before=''):
+    options = options or {}
     if not key:
         raise Skip('还没有设置 API key（DEEPSEEK_API_KEY），本次没有运行 AI')
     docs, base = documents(root), documents(base_root)
     if docs == base:
         raise Skip('文档没有变化，不需要调用 AI')
-    sent, left = choose(docs, base)
+    chosen, effort = switches(options.get('STEPS')), efforts(options.get('EFFORT'))
+    sent, left = choose(docs, base, budget(options.get('CHARS')))
     unread = [n for n in left if docs[n] != base.get(n)]
     if not any(docs[n] != base.get(n) for n in sent) and not set(base) - set(docs):
         raise Unfinished('这次改动的文档太长，没有检查')
-    text = question(docs, base, sent, load(root, 'policies.json').get('policies', []))
-    hints, usage = ask(text, key, model)
-    kept, dropped = verify(hints, {n: docs[n] for n in sent}, base, patterns(root), ignored(root))
-    print(f'用量：输入 {usage.get("prompt_tokens")}，输出 {usage.get("completion_tokens")} tokens')
-    return render(kept, dropped, left, model, unread)
+    policies = load(root, 'policies.json').get('policies', [])
+    verdicts = load(root, steps.VERDICT_FILE).get('verdicts', [])
+    known, accepted = patterns(root), ignored(root)
+    program = [Path(__file__).read_text(encoding='utf8'), Path(steps.__file__).read_text(encoding='utf8')]
+    everything = [docs, base, model, sorted(chosen), effort, sent, policies, verdicts, repr(known), accepted, program]
+    asked = ASKED % hashlib.sha256(json.dumps(everything, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    if asked in before:
+        raise Same
+    got = inspect(docs, base, sent, key, model, chosen, policies, known, accepted, verdicts, effort)
+    print(f'用量：输入 {got["usage"]["prompt_tokens"]}，输出 {got["usage"]["completion_tokens"]} tokens')
+    drafts = steps.drafts(root, got['hints']) if 'draft' in chosen else []
+    body = render(got['hints'], got['dropped'], left, model, unread, got['notices'], drafts)
+    # An answer with missing parts may be asked for again.
+    return body if got['unfinished'] else f'{body}\n{asked}'
 
 
 def main():
@@ -342,7 +509,20 @@ def main():
     env = os.environ
     skipped, unfinished = False, ''
     try:
-        body = check(args.root, args.base, env.get('DEEPSEEK_API_KEY', '').strip(), env.get('SPECLENS_AI_MODEL') or MODEL)
+        key, model = env.get('DEEPSEEK_API_KEY', '').strip(), env.get('SPECLENS_AI_MODEL') or MODEL
+        options = {name: env.get(f'SPECLENS_AI_{name}', '') for name in ('STEPS', 'EFFORT', 'CHARS')}
+        before = ''
+        if key and env.get('PR_NUMBER') and env.get('GITHUB_TOKEN'):
+            try:
+                before = (previous(env['GITHUB_REPOSITORY'], env['PR_NUMBER'], env['GITHUB_TOKEN']) or {}).get(
+                    'body', ''
+                )
+            except Exception:
+                pass  # then the question is asked once more
+        body = check(args.root, args.base, key, model, options, before)
+    except Same:
+        print('文档、设置和上次完全相同，沿用已有的留言，没有调用 AI。')
+        return 0
     except Skip as reason:
         skipped, body = True, f'{MARK}\n### AI 提醒\n\n本次没有运行：{reason}。规则检查不受影响。'
     except Unfinished as reason:

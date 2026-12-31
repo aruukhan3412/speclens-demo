@@ -369,7 +369,10 @@ def compare(root, base=None):
     approvals = fresh_approvals(root, base) if base else {}
     # The link to an approved value is judged on its own; it does not change what the rule reads.
     links, old_links = ({k: r.get('policy') for k, r in x.items()} for x in (new, old))
-    new, old = ({k: {a: b for a, b in r.items() if a != 'policy'} for k, r in x.items()} for x in (new, old))
+    tried, was_tried = ({k for k, r in x.items() if r.get('trial')} for x in (new, old))
+    new, old = (
+        {k: {a: b for a, b in r.items() if a not in ('policy', 'trial')} for k, r in x.items()} for x in (new, old)
+    )
     out = []
     # "replaces" renames a rule; the old wording is still checked under the new name.
     pages = {}
@@ -386,6 +389,7 @@ def compare(root, base=None):
             claimed.add(r['replaces'])
             old[k] = old[r['replaces']]
             old_links[k] = old_links[r['replaces']]
+            was_tried |= {k} if r['replaces'] in was_tried else set()
     for k in sorted(new.keys() | old.keys()):
         was = with_columns(base, old[k]) if k in old else None
         prev = check(base, was) if was else None
@@ -473,6 +477,8 @@ def compare(root, base=None):
                 context=context,
                 history=closed,
                 strict=strict,
+                # A rule that already blocks cannot be put on trial by the change that breaks it.
+                trial=(k in tried or k not in new) and (k in was_tried or k not in old),
                 approved=approved,
                 rewritten=rewritten(prev, cur) if prev and cur and old[k] == new[k] else [],
             )
@@ -630,9 +636,11 @@ def hints(root, base, rows, rules, skipped=None, unclear=None):
 def guarded_changes(root, base):
     """Files that decide what is checked. A change to them deserves a look even when every number agrees."""
     names = {'.github/workflows/speclens.yml', '.github/CODEOWNERS', 'CODEOWNERS'}
-    names |= {'.github/workflows/ai-hint.yml', 'tools/ai_hint/ai_hint.py'}
+    names |= {'.github/workflows/ai-hint.yml'}
     for side in (root, base):
-        names |= {p.relative_to(side).as_posix() for p in (side / 'tools/speclens').glob('*.py')}
+        names |= {
+            p.relative_to(side).as_posix() for d in ('speclens', 'ai_hint') for p in (side / 'tools' / d).glob('*.py')
+        }
     data = lambda p: p.read_bytes() if p.is_file() else None
     return sorted(n for n in names if data(root / n) != data(base / n))
 
@@ -655,7 +663,7 @@ def loosened(root, base):
     for plan, names in before['plans'].items():
         if gone := [x for x in names if x not in now['plans'].get(plan, [])]:
             out.append(f'plans 移除：{plan}（{"、".join(gone)}）')
-    return out + lowered(now, before)
+    return out + lowered(now, before) + demoted(root, base)
 
 
 def lowered(now, before):
@@ -665,6 +673,17 @@ def lowered(now, before):
         return []
     effect = '，合并后不再阻止任何错误' if now['mode'] == 'trial' else ''
     return [f'mode 由 {before["mode"]} 改为 {now["mode"]}{effect}']
+
+
+def demoted(root, base):
+    """Rules that stop blocking after this change. A rule that is new in this change never blocked anything."""
+    rules, old_rules = contracts(root), contracts(base)
+    out = []
+    for k, rule in rules.items():
+        old = old_rules.get(k) or old_rules.get(rule.get('replaces'))
+        if rule.get('trial') and old and not old.get('trial'):
+            out.append(f'规则 {k} 改为试用，合并后不再阻止合并：{rule["scope"]}')
+    return out
 
 
 SETTINGS = '检查设置'  # used in `approvals`; a rule id is ASCII, so the two never clash
@@ -679,13 +698,13 @@ def excuse(root, base):
 
 def unconfirmed(root, base, weaker, guarded):
     """Changes to the check itself that stop the merge until this change gives a reason.
-    Always a lower mode; in strict mode everything that weakens or alters the check."""
+    Always a lower mode or a rule put on trial; in strict mode everything that weakens or alters the check."""
     if fresh_approvals(root, base).get(SETTINGS):
         return []
     before = settings(base)
     if before['mode'] == 'strict':
         return [*weaker, *(f'检查程序或流程有改动：{x}' for x in guarded)]
-    return lowered(settings(root), before)
+    return lowered(settings(root), before) + demoted(root, base)
 
 
 def stale_ignores(root):
@@ -702,6 +721,12 @@ def stale_ignores(root):
 
 
 def failing(row):
+    """This rule stops the merge."""
+    return broken(row) and not row.get('trial')
+
+
+def broken(row):
+    """The documents do not agree with this rule. A rule on trial says so without stopping the merge."""
     return (
         bool((row.get('policy') or {}).get('blocking'))
         or not row['current']

@@ -162,5 +162,71 @@ class Trial(unittest.TestCase):
         self.assertFalse([x for x in marks if x.startswith('::error') and '与标准值一致' in x])
 
 
+
+def one_rule(edits=(), now=None, before=None, change=None):
+    """rule-1 with its own trial mark in the earlier and in the new version. `change` may alter the new settings."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        prepare(t/'base', t/'candidate', list(edits))
+        for side, mark in (('base', before), ('candidate', now)):
+            f = t/side/'speclens.json'
+            data = json.loads(f.read_text(encoding='utf8'))
+            if mark is not None:
+                data['rules'][0]['trial'] = mark
+            if side == 'candidate' and change:
+                change(data)
+            f.write_text(json.dumps(data, ensure_ascii=False), encoding='utf8')
+        args = [sys.executable, '-B', str(ROOT/'tools/speclens/docs_ci.py'), '--root', str(t/'candidate'), '--base', str(t/'base'), '--out', str(t/'out')]
+        p = subprocess.run(args, cwd=t, capture_output=True, encoding='utf8', env=dict(os.environ, GITHUB_ACTIONS='true', PYTHONIOENCODING='utf8'))
+        files = {f.name: f.read_text(encoding='utf8') for f in (t/'out').iterdir()} if p.returncode != 2 else {}
+        return p.returncode, p.stdout + p.stderr, files
+
+
+class OneRuleOnTrial(unittest.TestCase):
+    wrong = [(sync[0][0], '60 TB', '80 TB')]
+
+    def test_a_rule_on_trial_reports_and_does_not_block(self):
+        self.assertEqual(one_rule(self.wrong)[0], 1)
+        code, out, files = one_rule(self.wrong, now=True, before=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn('试用规则', files['report.md'])
+        self.assertIn('80 TB', files['report.md'])
+        self.assertIn('试用规则', files['report.html'])
+        self.assertIn('::warning file=', out)
+        self.assertNotIn('::error', out)
+        self.assertEqual(json.loads(files['coverage.json'])['trial_rules'], ['rule-1'])
+
+    def test_other_rules_still_block(self):
+        self.assertEqual(one_rule(self.wrong + [(sync[0][0], '250 GB', '300 GB')], now=True, before=True)[0], 1)
+
+    def test_a_change_cannot_put_an_active_rule_on_trial_to_pass(self):
+        code, out, _ = one_rule(self.wrong, now=True)
+        self.assertEqual(code, 1)
+        self.assertIn('改为试用', out)
+        self.assertEqual(one_rule(now=True)[0], 1)  # 须写明原因
+        reason = lambda d: d.update(approvals=[dict(rule='检查设置', reason='误报太多，先观察')])
+        self.assertEqual(one_rule(now=True, change=reason)[0], 0)
+        self.assertEqual(one_rule(self.wrong, now=True, change=reason)[0], 1)  # 本次仍按原规则拦截
+
+    def test_renaming_does_not_help(self):
+        rename = lambda d: d['rules'][0].update(id='other', replaces='rule-1')
+        code, out, _ = one_rule(self.wrong, now=True, change=rename)
+        self.assertEqual(code, 1, out)
+
+    def test_ending_the_trial_blocks_at_once(self):
+        self.assertEqual(one_rule(now=False, before=True)[0], 0)
+        self.assertEqual(one_rule(self.wrong, before=True)[0], 1)
+
+    def test_a_new_rule_can_start_on_trial(self):
+        def add(d):
+            d['rules'].append(dict(d['rules'][0], id='fresh', trial=True))
+        code, _, files = one_rule(change=add)
+        self.assertEqual(code, 0)
+        self.assertIn('fresh', json.loads(files['coverage.json'])['trial_rules'])
+
+    def test_the_mark_is_true_or_false(self):
+        self.assertEqual(one_rule(now='yes')[0], 2)
+
+
 if __name__ == '__main__':
     unittest.main()

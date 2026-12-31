@@ -25,6 +25,8 @@ The program and the AI check a change at the same time.
 | On a problem | **Blocks the merge** | **Leaves a comment** for a person to judge |
 | Why | Same result every time | Understands text, but can be wrong |
 
+The program checks every quotation of the AI, asks again with the surrounding text, and sorts the hints by a fixed standard: a real contradiction, a missing condition, or for a person to decide. A contradiction between two numbers can become a rule, which the program then checks without the AI.
+
 Statements that are neither registered nor mentioned by the AI are not guaranteed to be correct. AI hints need a `DEEPSEEK_API_KEY` secret and send the documents to DeepSeek. Without the secret they are skipped.
 
 ## Demo
