@@ -9,7 +9,7 @@ from units import WORDS, measure, multiplier
 
 TYPES = dict(
     top={'schema', 'rules', 'scan', 'mode', 'note', 'approvals', 'ignore', 'plans', 'variables'},
-    rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy', 'terms'},
+    rule={'id', 'scope', 'sources', 'watch', 'ignore', 'replaces', 'note', 'policy', 'terms', 'trial'},
     source={'file', 'line', 'unit', 'values', 'column', 'note', 'after'},
 )
 
@@ -120,6 +120,8 @@ def validate(rule):
         1 if rule.get('policy') else 2
     ):
         raise ValueError('Specify two or more files, or link one file to a policy')
+    if not isinstance(rule.get('trial', False), bool):
+        raise ValueError('trial must be true or false')
     if 'policy' in rule and (not isinstance(rule['policy'], str) or not rule['policy']):
         raise ValueError('policy must be the id of an entry in policies.json')
     kinds = {}

@@ -32,6 +32,9 @@ jobs:
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           SPECLENS_AI_MODEL: ${{ vars.SPECLENS_AI_MODEL }}
+          SPECLENS_AI_STEPS: ${{ vars.SPECLENS_AI_STEPS }}
+          SPECLENS_AI_EFFORT: ${{ vars.SPECLENS_AI_EFFORT }}
+          SPECLENS_AI_CHARS: ${{ vars.SPECLENS_AI_CHARS }}
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |

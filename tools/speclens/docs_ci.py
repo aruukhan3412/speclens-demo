@@ -115,7 +115,7 @@ from wording import (  # noqa: F401
     words_of,
 )
 
-VERSION = '1.6.2'
+VERSION = '1.7.0'
 
 
 def coverage_notes(root, base, rows, rules, skipped, quiet):
@@ -132,6 +132,8 @@ def coverage_notes(root, base, rows, rules, skipped, quiet):
         else '标准模式：至少两处仍一致时，个别缺失只提示',
         f'已对照标准值的规则 {linked} 条，未对照 {len(rules) - linked} 条',
     ]
+    if tried := [r['id'] for r in rows if r.get('trial')]:
+        info.append(f'试用中、不阻止合并的规则：{"、".join(tried)}')
     info += [f'未检查 {name}：{why}' for name, why in skipped]
     if beyond := outside(root, rules, settings(root)['scan']):
         more = f' 等 {len(beyond)} 份' if len(beyond) > 5 else ''
@@ -220,6 +222,7 @@ def main():
             awaiting_review=[r['id'] for r in rows if r.get('approved')] + ([SETTINGS] if reason else []),
             unread=unclear,
             enforced=not quiet,
+            trial_rules=[r['id'] for r in rows if r.get('trial')],
             rules=len(rules),
             files=sorted({s['file'] for r in rules.values() for s in r['sources']}),
             outside=outside(root, rules, settings(root)['scan']),

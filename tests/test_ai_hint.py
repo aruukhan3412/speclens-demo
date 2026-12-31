@@ -59,7 +59,7 @@ class Hints(unittest.TestCase):
                 return dict(choices=[dict(finish_reason=stop, message=message)], usage={})
             return list(old) if method == 'GET' else {}
 
-        env = dict(DEEPSEEK_API_KEY=key, GITHUB_REPOSITORY='a/b', GITHUB_TOKEN='t', PR_NUMBER='7' if pr else '')
+        env = dict(SPECLENS_AI_STEPS='none', DEEPSEEK_API_KEY=key, GITHUB_REPOSITORY='a/b', GITHUB_TOKEN='t', PR_NUMBER='7' if pr else '')
         out = io.StringIO()
         with mock.patch.object(ai_hint, 'send', send), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
             os.environ.pop('GITHUB_STEP_SUMMARY', None)
