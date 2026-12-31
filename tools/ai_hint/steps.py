@@ -405,7 +405,7 @@ def drafts(root, hints):
         for (file, _), quote in h['places'].items():
             if file not in sources and (found := template(quote)):
                 sources[file] = dict(file=file, **found)
-        if len(sources) != 2:
+        if len(sources) < 2:
             continue
         where = '-'.join(str(line) for _, line in list(h['places'])[:2])
         rule = dict(
