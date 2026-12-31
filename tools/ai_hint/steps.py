@@ -128,7 +128,8 @@ def samples(docs, sent, limit):
 
 
 def same(one, two):
-    """Both point at the same two places. The second place may be a few lines away in the same passage."""
+    """Both point at the same two places. The second place may be a few lines away in the same passage, or be another
+    page that gives the same amount: "7 days" here against "30 days" on two other pages is one problem."""
     a, b = list(one['first']), list(two['first'])
     exact = set(a) & set(b)
     if len(exact) >= 2:
@@ -136,6 +137,9 @@ def same(one, two):
     for place in exact:
         rest = [(p, q) for p in a if p != place for q in b if q != place]
         if any(p[0] == q[0] and abs(p[1] - q[1]) <= 3 for p, q in rest):
+            return True
+        amount = [amounts(' '.join(q for p, q in h['first'].items() if p != place)) for h in (one, two)]
+        if amounts(one['first'][place]) and amount[0] and amount[0] == amount[1]:
             return True
     return False
 
@@ -401,7 +405,7 @@ def drafts(root, hints):
         for (file, _), quote in h['places'].items():
             if file not in sources and (found := template(quote)):
                 sources[file] = dict(file=file, **found)
-        if len(sources) != 2:
+        if len(sources) < 2:
             continue
         where = '-'.join(str(line) for _, line in list(h['places'])[:2])
         rule = dict(
@@ -419,8 +423,9 @@ def drafts(root, hints):
 def template(quote):
     """The quotation with {value} in place of its number. With several numbers it is not clear which one is meant:
     "up to 6 MB is recommended, 5 GB is the limit" would become a wrong rule, so there is none."""
-    found = list(re.finditer(r'(?<![\w.,-])(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]+|[\u4e00-\u9fff]{1,2})', quote))
-    if len(found) != 1 or len(re.findall(r'\d[\d,.]*', quote)) != 1 or not amounts(found[0][0]):
+    units = '|'.join(KINDS)
+    found = list(re.finditer(rf'(?<![\w.,-])(\d[\d,]*(?:\.\d+)?)\s*({units})(?![a-z])', quote, re.I))
+    if len(found) != 1 or len(re.findall(r'\d[\d,.]*', quote)) != 1:
         return None
     m = found[0]
     return dict(line=quote[: m.start(1)] + '{value}' + quote[m.end(1) :], unit=m[2])
