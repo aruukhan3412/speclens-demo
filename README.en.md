@@ -44,9 +44,9 @@ The product in `docs/` is fictional.
 | Changing each of 58 registered numbers in a complex project | All blocked |
 | Replaying 1,406 real changes of the Neon docs | 4 of 23 rules blocked, 2 of them false alarms |
 | AI: 76 written questions, three runs each | None missed, 7.9% false alarms on correct text |
-| AI: public Supabase docs (25 December 2026) | 12 hints. After review, 5 are real contradictions and 3 are false alarms ([report, in Chinese](guide/supabase-2026-12.md)) |
+| AI: public Supabase docs (25 December 2026) | 12 hints. After human review, 5 are real contradictions, 4 leave out a condition and 3 are false alarms ([report, in Chinese](guide/supabase-2026-12.md)) |
 
-- The questions were written by an AI, so they do not show real-world accuracy. The hints on public docs were also reviewed by an AI, and most are not confirmed by Supabase.
+- The questions were written by an AI, so they do not show real-world accuracy. The hints on public docs were reviewed by a person, and most are not confirmed by Supabase.
 - Someone with write access can change the workflow, or change the documents and the approved value together. The report shows this, but only a second reviewer can stop it. This repository has one maintainer, so that process is untested.
 - No real team has used it yet.
 
