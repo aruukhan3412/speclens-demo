@@ -6,6 +6,8 @@ The same product rule often appears in several documents: the pricing page, the 
 
 A real example: in September 2026 the Supabase technical docs raised a disk limit from 16 TB to 64 TB. The pricing page followed 32 days later ([details, in Chinese](guide/evaluation.md#真实案例supabase-磁盘上限)).
 
+On 25 December 2026, SpecLens flagged that the Supabase docs disagree on what the `verify_jwt` check accepts. About six days later, Supabase opened a pull request on the same topic ([timeline and review, in Chinese](guide/supabase-2026-12.md)).
+
 ## Two ways to use it
 
 - **Claude skill**, for checking a few pages once. Download [speclens.skill](skills/speclens.skill), add it to Claude and give it documents or links. It writes a report.
@@ -42,9 +44,9 @@ The product in `docs/` is fictional.
 | Changing each of 58 registered numbers in a complex project | All blocked |
 | Replaying 1,406 real changes of the Neon docs | 4 of 23 rules blocked, 2 of them false alarms |
 | AI: 76 written questions, three runs each | None missed, 7.9% false alarms on correct text |
-| AI: public Supabase and Neon docs | 22 hints, about 13 worth acting on |
+| AI: public Supabase docs (25 December 2026) | 12 hints. After review, 5 are real contradictions and 3 are false alarms ([report, in Chinese](guide/supabase-2026-12.md)) |
 
-- The questions were written by an AI, so they do not show real-world accuracy.
+- The questions were written by an AI, so they do not show real-world accuracy. The hints on public docs were also reviewed by an AI, and most are not confirmed by Supabase.
 - Someone with write access can change the workflow, or change the documents and the approved value together. The report shows this, but only a second reviewer can stop it. This repository has one maintainer, so that process is untested.
 - No real team has used it yet.
 
