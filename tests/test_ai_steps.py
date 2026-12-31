@@ -95,6 +95,13 @@ class Steps(unittest.TestCase):
         near = steps.merge([place('a', 1, 20), place('a', 1, 22)])
         self.assertEqual((len(near), len(near[0]['places'])), (1, 3))
 
+    def test_one_amount_against_several_pages_is_one_problem(self):
+        place = lambda other, text: dict(problem=text, new=True, places={('g', 9): '请在 7 天内恢复。', other: text})
+        one, two = place(('h', 9), '删除后 30 天内可以恢复。'), place(('t', 18), '进入回收站，30 天内可以恢复。')
+        self.assertEqual(len(steps.merge([one, two])), 1)
+        self.assertEqual(len(steps.merge([one, place(('t', 18), '进入回收站，15 天内可以恢复。')])), 2)
+        self.assertEqual(steps.template('请在 7 天内恢复。'), dict(line='请在 {value} 天内恢复。', unit='天'))
+
     def test_samples_are_compared_in_a_question_of_their_own(self):
         page = '# 签名网址\n\n有效期 1 分钟。\n\n  ```js\n  sign("a.jpg", 60000)\n  ```\n\n  ```swift\n  sign("a.jpg", 60)\n  ```\n'
         docs = dict(DOCS, **{'docs/d.md': page})
