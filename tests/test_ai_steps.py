@@ -140,7 +140,6 @@ class Steps(unittest.TestCase):
 
     def test_disagreement_or_missing_proof_goes_to_a_person(self):
         cases = {
-            '两次复查的结论不同': [opinion('误报'), opinion()],
             '复查引用的原文对不上': [opinion('误报', '原文里没有这一句话'), opinion('误报')],
             '复查没有完成': [None, opinion('误报')],
         }
@@ -153,9 +152,17 @@ class Steps(unittest.TestCase):
                     got = self.inspect({'recheck'}, [[ONE]], answers)
                 self.assertEqual(got['hints'][0]['verdict'], '待人工确认')
                 self.assertIn(note, self.text(got))
-        text = self.text(self.inspect({'recheck'}, [[ONE]], cases['两次复查的结论不同']))
-        self.assertIn('复查：确实矛盾', text)
-        self.assertIn('复查：没有看出问题', text)
+
+    def test_a_third_opinion_decides_between_two(self):
+        no = opinion('误报')
+        got = self.inspect({'recheck'}, [[ONE]], [no, opinion(), opinion('没有写全')])
+        self.assertEqual(sum(s == steps.RECHECK for s, _ in self.sent), 3)
+        self.assertEqual((got['hints'][0]['verdict'], got['hints'][0]['note']), ('没有写全', '三次复查中有两次认为有问题'))
+        text = self.text(self.inspect({'recheck'}, [[ONE]], [no, opinion(), no]))
+        for part in ('#### 待人工确认（1 处）', '三次复查中只有一次认为有问题', '复查：确实矛盾', '复查：没有看出问题'):
+            self.assertIn(part, text)
+        self.inspect({'recheck'}, [[ONE]], [opinion('没有写全'), opinion()])
+        self.assertEqual(sum(s == steps.RECHECK for s, _ in self.sent), 2)  # both see a problem
 
     def half(self, answers):
         """The first recheck never gives a usable answer."""
@@ -343,7 +350,7 @@ store.from("a").SignUrl("x.jpg", 60*time.Second)
 
     def test_unknown_switches_are_named(self):
         self.assertEqual(ai_hint.switches(' passes, recheck '), {'passes', 'recheck'})
-        self.assertEqual(ai_hint.switches(None), set(steps.STEPS) - {'pages'})
+        self.assertEqual(ai_hint.switches(None), set(steps.STEPS))
         self.assertEqual(ai_hint.switches('all,pages'), set(steps.STEPS))
         self.assertEqual(ai_hint.switches('none'), set())
         with self.assertRaises(ai_hint.Unfinished):

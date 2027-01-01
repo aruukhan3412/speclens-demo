@@ -45,15 +45,16 @@ FOUND = '<!-- speclens-ai-found:%s -->'
 SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒，不做决定。
 
 只报告同时满足以下条件的问题：
-- 两处原文讲的是同一套餐、同一指标、同一条件，用户照着其中一处做会出错。一处写“不能、不提供、只有、所有”，另一处却说某种情况下可以，而前一处附近没有提到这个例外，也属于这一类。
+- 两处原文讲的是同一件事，却不能同时成立；或者其中一处说得太满、漏写了另一处的范围、条件或例外，要改一句才准确。一处写“不能、不提供、只有、所有、每个”，另一处却说某种情况下不是这样，而前一处附近没有提到这个例外，也属于这一类。影响很小也要报告。
 - 能从两处各抄出一句原文作为证据。原文必须逐字照抄，不含行号，不改写，不省略。
 
 不要报告：
 - 单位换算后相等的数值（例如 7 天与 168 小时）、同义改写、文风和错别字。
 - 套餐、时间或条件不同造成的差异。
-- 只有一处提到、另一处没提到的内容。
+- 只有一处提到、另一处没提到，而且不影响另一处准确性的内容。
 - 一处写默认值或概括说明，另一处写可选设置或更多细节，两处可以同时成立。
 - 原文附近已经写明的例外。报告前先重读两句原文的前后几句。
+- {{…}} 这类占位符，网站显示时会自动替换。
 - 同一个原因引起的多处差异，只报最清楚的一处。
 - 拿不准的猜测。没有问题时返回空列表，这是正常结果。
 
@@ -377,9 +378,9 @@ def comment(body, repo, number, token, only_update=False):
 
 def switches(text):
     """SPECLENS_AI_STEPS is a repository variable, so a pull request cannot change it. "none" asks one question, as before 1.7."""
-    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.ON)
-    if 'all' in chosen:
-        chosen = chosen - {'all'} | set(steps.ON)
+    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.STEPS)
+    if 'all' in chosen:  # accepted in 1.7.0
+        chosen = set(steps.STEPS)
     if chosen == {'none'}:
         return set()
     if unknown := chosen - set(steps.STEPS):
@@ -407,10 +408,11 @@ def budget(text):
 
 def recheck(pool, hints, docs, key, model, until, effort=''):
     """Judge every hint next to what the documents say around it. Returns the usage.
-    Two opinions, because one is not enough: in 14 of 258 hints a contradiction was called none the second time."""
+    Two opinions, because one is not enough: in 14 of 258 hints a contradiction was called none the second time.
+    A third one is asked for only where the first two disagree."""
     index, usage = steps.Index(docs), dict(prompt_tokens=0, completion_tokens=0)
     asked = hints
-    for turn in (0, 1):
+    for turn in (0, 1, 2):
         texts = [steps.recheck_question(h, docs, index, turn) for h in asked]
         jobs = [pool.submit(ask, t, key, model, steps.RECHECK, steps.read_opinion, until, effort) for t in texts]
         for h, job in zip(asked, jobs):
@@ -421,7 +423,12 @@ def recheck(pool, hints, docs, key, model, until, effort=''):
             h.setdefault('opinions', []).append(opinion)
             for name in usage:
                 usage[name] += used.get(name) or 0
-        asked = [h for h in asked if h['opinions'][-1] is None or steps.judge(h['opinions'][-1], docs) != steps.UNSURE]
+        if turn:
+            asked = [h for h in asked if steps.split(h['opinions'], docs)]
+        else:
+            asked = [
+                h for h in asked if h['opinions'][-1] is None or steps.judge(h['opinions'][-1], docs) != steps.UNSURE
+            ]
     for h in hints:
         steps.settle(h, docs)
     return usage

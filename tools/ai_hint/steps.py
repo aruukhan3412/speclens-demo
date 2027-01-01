@@ -21,12 +21,12 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 STEPS = ('passes', 'samples', 'calls', 'pages', 'recheck', 'remember', 'draft')
-ON = tuple(s for s in STEPS if s != 'pages')  # one question for each page nearly doubles the cost and the hints
 VERDICT_FILE = 'ai-verdicts.json'
 REAL, PARTIAL, UNSURE, WRONG = '确实矛盾', '没有写全', '待人工确认', '误报'
 VERDICTS = (REAL, PARTIAL, UNSURE)  # the order in the comment. Only a person calls a hint a false alarm
 INCOMPLETE = '复查没有完成'
 DOUBT = '复查没有看出问题，请人工确认'  # listed last
+FOUND = {'确实矛盾', '没有写全'}  # something in the documents has to be corrected
 AROUND = 1500  # characters of the section on each side of a quotation
 RELATED = 8
 PASSAGE = 900
@@ -42,6 +42,7 @@ SAMPLES = """你负责检查产品文档里的代码示例。只提醒，不做�
 - 示例用途不同，或只是随意取的文件名、变量名、尺寸不同。
 - 某种语言本来就用别的单位，而且原文已经写明。
 - 只有一处写了、另一处没写的可选参数。
+- {{…}} 这类占位符，网站显示时会自动替换。
 - 拿不准的猜测。没有问题时返回空列表，这是正常结果。
 
 原文必须逐字照抄，每条至少引用两处不同的行。数值有问题时，抄写含有该数值的整行。
@@ -62,6 +63,8 @@ PAGE = """你负责检查一页产品文档，只看这一页自己前后有没�
 不要报告：
 - 适用对象、套餐或情形不同，而且原文已经写明的。
 - 后文只是补充细节，与前文并不冲突的。
+- 特殊情况就写在规则旁边，读到的人不会误会的。
+- {{…}} 这类占位符，网站显示时会自动替换。
 - 错别字、排版，以及拿不准的猜测。没有问题时返回空列表，这是正常结果。
 
 原文必须逐字照抄，每条至少引用两处不同的行。
@@ -416,7 +419,7 @@ def surroundings(text, line):
 def recheck_question(hint, docs, index, turn):
     """The second time the places come in reverse order. How many questions found the hint is not mentioned."""
     places = list(hint['places'].items())[:6]
-    if turn:
+    if turn == 1:
         places.reverse()
     parts, near = [f'<怀疑>\n{hint["problem"]}\n</怀疑>'], []
     for (name, line), quote in places:
@@ -499,8 +502,14 @@ def numbers_differ(hint):
     )
 
 
+def split(opinions, docs):
+    """One opinion sees a problem and the other does not."""
+    said = [judge(o, docs) for o in opinions if o]
+    return len(said) == 2 and WRONG in said and bool(FOUND & set(said))
+
+
 def settle(hint, docs):
-    """Two opinions that agree decide, except that the AI never dismisses a hint: that is left to a person."""
+    """Two opinions that agree decide, or two out of three. The AI never dismisses a hint: that is left to a person."""
     opinions = []
     for o in hint['opinions']:
         if o is None:
@@ -510,7 +519,13 @@ def settle(hint, docs):
         opinions.append(dict(o, verdict=judge(o, docs), evidence=real, proven=bool(real) and len(real) == len(found)))
     hint['answers'] = [o['verdict'] for o in opinions]
     said = set(hint['answers'])
-    if said == {UNSURE}:
+    problems = [v for v in hint['answers'] if v in FOUND]
+    if len(opinions) == 3 and UNSURE not in said:
+        if len(problems) == 2:
+            verdict, note = PARTIAL if PARTIAL in problems else REAL, '三次复查中有两次认为有问题'
+        else:
+            verdict, note = UNSURE, '三次复查中只有一次认为有问题'
+    elif said == {UNSURE}:
         verdict, note = UNSURE, ''
     elif len(opinions) < 2:
         verdict, note = UNSURE, INCOMPLETE
