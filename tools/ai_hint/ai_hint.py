@@ -407,10 +407,11 @@ def budget(text):
 
 def recheck(pool, hints, docs, key, model, until, effort=''):
     """Judge every hint next to what the documents say around it. Returns the usage.
-    Two opinions, because one is not enough: in 14 of 258 hints a contradiction was called none the second time."""
+    Two opinions, because one is not enough: in 14 of 258 hints a contradiction was called none the second time.
+    A third one is asked for only where the first two disagree."""
     index, usage = steps.Index(docs), dict(prompt_tokens=0, completion_tokens=0)
     asked = hints
-    for turn in (0, 1):
+    for turn in (0, 1, 2):
         texts = [steps.recheck_question(h, docs, index, turn) for h in asked]
         jobs = [pool.submit(ask, t, key, model, steps.RECHECK, steps.read_opinion, until, effort) for t in texts]
         for h, job in zip(asked, jobs):
@@ -421,7 +422,12 @@ def recheck(pool, hints, docs, key, model, until, effort=''):
             h.setdefault('opinions', []).append(opinion)
             for name in usage:
                 usage[name] += used.get(name) or 0
-        asked = [h for h in asked if h['opinions'][-1] is None or steps.judge(h['opinions'][-1], docs) != steps.UNSURE]
+        if turn:
+            asked = [h for h in asked if steps.split(h['opinions'], docs)]
+        else:
+            asked = [
+                h for h in asked if h['opinions'][-1] is None or steps.judge(h['opinions'][-1], docs) != steps.UNSURE
+            ]
     for h in hints:
         steps.settle(h, docs)
     return usage
