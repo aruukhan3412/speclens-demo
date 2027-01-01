@@ -303,6 +303,8 @@ def listed(hints, start=1):
                 f'  - 依据 {code(f"{file} 第 {line} 行")}：{code(quote)}' for file, line, quote in o['evidence'][:3]
             ]
         out += [f'- 说明：{plain(h["note"])}'] if h.get('note') else []
+        if any(o['harm'] == '有' for o in h.get('opinions', ())):
+            out.append('- 影响：只看其中一处，照做可能会出错')
         out += [f'- 建议：{plain(h["suggestion"])}', '']
     return out + (['</details>', ''] if older else [])
 
@@ -323,7 +325,7 @@ def render(hints, dropped, left, model, changed=(), notices=(), drafts=()):
     else:
         out += listed(hints[:limit])
     if refuted:
-        out += [f'<details><summary>复查后认为不是问题的 {len(refuted)} 处（可展开核对）</summary>', '']
+        out += [f'<details><summary>AI 认为不用改的 {len(refuted)} 处（可能有误，请展开核对）</summary>', '']
         for h in refuted[:limit]:
             where = '、'.join(code(f'{file} 第 {line} 行') for file, line in list(h['places'])[:4])
             out += [f'- {plain(h["problem"])}（{where}）', f'  - 理由：{plain(h["opinions"][0]["reason"])}']

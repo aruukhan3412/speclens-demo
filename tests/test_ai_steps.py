@@ -31,9 +31,9 @@ def hint(*places, problem='恢复期限不一致'):
 def opinion(verdict='确实矛盾', quote=B, file='docs/b.md', reason='一处不限时间，一处限一年', **more):
     """The answers from which the program draws this verdict."""
     answers = {
-        '确实矛盾': dict(differ='无', agree='不能', condition=None, harm='有'),
-        '没有写全': dict(differ='无', agree='能', condition=None, harm='有'),
-        '误报': dict(differ='操作', agree='能', condition=None, harm='无'),
+        '确实矛盾': dict(differ='无', agree='不能', condition=None, edit='要', harm='有'),
+        '没有写全': dict(differ='无', agree='能', condition=None, edit='要', harm='有'),
+        '误报': dict(differ='操作', agree='能', condition=None, edit='不要', harm='无'),
     }.get(verdict, {})
     evidence = [dict(file=file, quote=quote)] if quote else []
     return dict(answers, reason=reason, unsure=False, evidence=evidence) | more
@@ -136,7 +136,7 @@ class Steps(unittest.TestCase):
         no = opinion('误报', C, reason='说的不是同一件事')
         text = self.text(self.inspect({'recheck'}, [[ONE]], [no, no]))
         self.assertNotIn('#### ', text)
-        for part in ('复查后认为不是问题的 1 处', '说的不是同一件事', C, 'docs/a.md 第 5 行'):
+        for part in ('AI 认为不用改的 1 处', '说的不是同一件事', C, 'docs/a.md 第 5 行'):
             self.assertIn(part, text)
 
     def test_disagreement_or_missing_proof_goes_to_a_person(self):
@@ -268,9 +268,11 @@ class Steps(unittest.TestCase):
             (dict(), '确实矛盾'),
             (dict(condition=invented), '确实矛盾'),  # an explanation that the documents do not contain
             (dict(condition=real), '没有写全'),
-            (dict(condition=real, harm='无'), '误报'),
-            (dict(agree='能', harm='无'), '误报'),
-            (dict(differ='人'), '误报'),
+            (dict(condition=real, edit='不要'), '误报'),
+            (dict(agree='能', harm='无'), '没有写全'),  # a small effect is no reason to hide it
+            (dict(agree='能', edit='不要'), '误报'),
+            (dict(differ='人', edit='不要'), '误报'),
+            (dict(differ='人'), '没有写全'),
             (dict(differ='操作'), '待人工确认'),  # another operation, and still they cannot both be true
             (dict(differ='操作', agree='能'), '没有写全'),
             (dict(unsure=True), '待人工确认'),

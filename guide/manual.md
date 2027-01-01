@@ -147,7 +147,7 @@ python -B tools/speclens/discover.py --root 项目目录
 | 确实矛盾 | 两处说的是同一件事，不能同时成立，原文也没有写明例外 |
 | 没有写全 | 可以同时成立，但其中一处漏写了条件，用户照做会受影响 |
 | 待人工确认 | 两次复查结论不同、引文对不上、资料不足，或两处写着不同的数值而 AI 认为没有问题 |
-| 复查后认为不是问题 | 折叠显示，附理由和依据，可以展开核对 |
+| AI 认为不用改 | 折叠显示，附理由和依据，可以展开核对 |
 
 除 `pages` 外，以下步骤默认打开。要调整，在 Settings → Secrets and variables → Actions → Variables 中新建 `SPECLENS_AI_STEPS`，只填要保留的步骤，例如 `passes,recheck`；填 `none` 则只提问一次，填 `all,pages` 则全部打开。
 
