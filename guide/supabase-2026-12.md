@@ -1,6 +1,6 @@
 # SpecLens 检查 Supabase 文档：结果与复核
 
-2026 年 12 月 25 日，SpecLens 的 AI 在 Supabase 公开文档中提醒了 12 处疑似矛盾。人工逐条复核后，5 处确实矛盾，4 处没有写全，3 处为误报。
+2026 年 12 月 25 日，SpecLens 的 AI 在 Supabase 公开文档中提醒了 12 处疑似矛盾。人工逐条复核后，5 处确实矛盾，5 处没有写全，2 处为误报。2027 年 1 月 1 日调整判断标准后，有一处由误报改为没有写全，见[判断标准](#判断标准)。
 
 ## 时间线
 
@@ -26,23 +26,23 @@
 
 ## 判断标准
 
-1. 两处说的不是同一件事：误报。
-2. 说的是同一件事，但不能同时成立：确实矛盾。
-3. 可以同时成立，但其中一处漏写了条件，只看那一处会吃亏：没有写全。
-4. 可以同时成立，条件已经写明，或漏写了也不影响使用：误报。
+1. 两处说法能不能同时成立？不能，就是确实矛盾。
+2. 能同时成立，文档要不要改一句才准确？要改，就是没有写全；不用改，才是误报。
 
-## 没有写全（4 处）
+最初的标准是：漏写了条件但不影响使用，也算误报。SpecLens 的目标是让文档一致，因此改为只看文档要不要改，[原因与完整说明](unseen-2027-01.md#判断标准)。按新标准，“断点续传的 24 小时期限”由误报改为没有写全，其余不变。
+
+## 没有写全（5 处）
 
 - 恢复暂停的项目：[暂停项目页第 30 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/free-project-pausing.mdx?plain=1#L30)只写 1 年期限，[另一页第 35 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/project-transfer/pause-project.mdx?plain=1#L35)还要求免费版数据库不超过 1 GB，更大的须先转到付费版。
 - 签名网址到期：[存储桶说明页第 17 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/buckets/fundamentals.mdx?plain=1#L17)称到期前有效，[Smart CDN 页第 53 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/cdn/smart-cdn.mdx?plain=1#L53)说明缓存可能在到期后继续提供内容。
 - 撤销签名密钥：[上传问答页第 29 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/faq.mdx?plain=1#L29)称旧网址的新请求会失败，但没有提到缓存。[密钥说明页第 28 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/security/signing-keys.mdx?plain=1#L28)写明，须另外清除缓存才能彻底失效。
 - 函数互相调用用哪种密钥：[函数安全页第 71 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/functions/auth.mdx?plain=1#L71)使用 secret key，[递归调用页第 106 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/functions/recursive-functions.mdx?plain=1#L106)的示例使用 publishable key，但没有说明须与被调用函数的设置一致。
+- 断点续传的 24 小时期限：[断点续传页第 323 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/resumable-uploads.mdx?plain=1#L323)说的是一般情况，[上传问答页第 35 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/faq.mdx?plain=1#L35)说的是最后一次请求在到期前已经发出的情形。断点续传页没有写明这一例外，影响较小。
 
-## 误报（3 处）
+## 误报（2 处）
 
 - 磁盘能否缩小：[磁盘说明页第 176 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/compute-and-disk.mdx?plain=1#L176)说的是用户不能自行缩小，[数据库大小页第 219 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/database-size.mdx?plain=1#L219)说的是升级项目时由系统调整，不是同一种操作。
 - 付费项目能否暂停：[暂停项目页第 10 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/free-project-pausing.mdx?plain=1#L10)说的是用户不能主动暂停，[计费问答页第 132 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/billing-faq.mdx?plain=1#L132)说的是平台对超额用户的限制，不是同一件事。
-- 断点续传的 24 小时期限：[断点续传页第 323 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/resumable-uploads.mdx?plain=1#L323)说的是一般情况，[上传问答页第 35 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/faq.mdx?plain=1#L35)说的是最后一次请求在到期前已经发出的情形。漏写这一例外不影响使用。
 
 ## 当时漏掉的矛盾（3 处）
 
@@ -57,7 +57,7 @@
 - **数据库额度：** Supabase 在 2025 年 1 月[公告](https://github.com/orgs/supabase/discussions/33121)中改为按项目计算，因此按组织合计的说法可能没有更新。
 - **Python 示例：** 用官方 Python 工具（storage3 2.34.3）模拟运行，第 309 行的写法不会报错，但宽和高会被忽略，下载的是原图。2026 年 9 月 8 日已有人提交[修改请求](https://github.com/supabase/supabase/pull/50136)，早于 SpecLens。
 
-根据这些遗漏，1.7.0 改为多查几遍，并单独比较代码示例；1.8.0 再由程序比较示例写法，其中两处示例问题每次都能找到。效果见[评测](../benchmark/README.md)。
+根据这些遗漏，1.7.0 改为多查几遍，并由程序比较代码示例的写法，效果见[评测](../benchmark/README.md)。
 
 ## 是谁找出来的
 
@@ -65,7 +65,7 @@
 - **程序核对引文。** 确认 AI 引用的句子确实存在，并去掉重复内容。
 - **人工复核。** 对照原文和上下文逐条判断，最后定下以上分类。
 
-12 处中有 3 处误报，这也是 SpecLens 只让 AI 提醒、不让 AI 拦截的原因。
+12 处中有 2 处误报，这也是 SpecLens 只让 AI 提醒、不让 AI 拦截的原因。
 
 ## 局限
 

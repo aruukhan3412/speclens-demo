@@ -35,15 +35,15 @@ def matches(case, places):
 
 def score(run, data):
     """Every hint is either one of the judged cases or has to be read by a person: it is not counted as wrong."""
-    shown, folded, other = {}, {}, []
+    shown, doubted, other = {}, {}, []
     for h in run['hints']:
         cases = [c['id'] for c in data['cases'] if c['group'] == run['group'] and matches(c, h['places'])]
-        target = folded if h.get('verdict') == steps.WRONG else shown
+        target = doubted if h.get('note') == steps.DOUBT or h.get('verdict') == steps.WRONG else shown
         for c in cases:
             target.setdefault(c, h.get('verdict'))
         if not cases and target is shown:
             other.append(h['problem'])
-    return shown, folded, other
+    return shown, doubted, other
 
 
 def cost(run):
@@ -80,13 +80,13 @@ def table(runs, data):
                 if not run or run.get('error'):
                     row.append('没有跑完')
                     continue
-                shown, folded, _ = score(run, data)
+                shown, doubted, _ = score(run, data)
                 totals[n] += c['id'] in shown
                 row.append(
                     f'列出 {shown[c["id"]] or ""}'.strip()
                     if c['id'] in shown
-                    else '复查后折叠'
-                    if c['id'] in folded
+                    else '复查没有看出问题'
+                    if c['id'] in doubted
                     else '—'
                 )
             lines.append(f'| {c["id"]} | ' + ' | '.join(row) + ' |')

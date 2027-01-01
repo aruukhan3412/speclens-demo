@@ -25,7 +25,7 @@ The program and the AI check a change at the same time.
 | On a problem | **Blocks the merge** | **Leaves a comment** for a person to judge |
 | Why | Same result every time | Understands text, but can be wrong |
 
-The program checks every quotation of the AI, asks again with the surrounding text, and sorts the hints by a fixed standard: a real contradiction, a missing condition, or for a person to decide. A contradiction between two numbers can become a rule, which the program then checks without the AI.
+The program checks every quotation of the AI, asks again with the surrounding text, and sorts the hints by a fixed standard: a real contradiction, a missing condition, or for a person to decide. Only a person calls a hint a false alarm. A contradiction between two numbers can become a rule, which the program then checks without the AI.
 
 Statements that are neither registered nor mentioned by the AI are not guaranteed to be correct. AI hints need a `DEEPSEEK_API_KEY` secret and send the documents to DeepSeek. Without the secret they are skipped.
 
@@ -46,7 +46,8 @@ The product in `docs/` is fictional.
 | Changing each of 58 registered numbers in a complex project | All blocked |
 | Replaying 1,406 real changes of the Neon docs | 4 of 23 rules blocked, 2 of them false alarms |
 | AI: 76 written questions, three runs each | None missed, 7.9% false alarms on correct text |
-| AI: public Supabase docs (25 December 2026) | 12 hints. After human review, 5 are real contradictions, 4 leave out a condition and 3 are false alarms ([report, in Chinese](guide/supabase-2026-12.md)) |
+| AI: public Supabase docs (25 December 2026) | 12 hints. After human review, 5 are real contradictions, 5 leave something out and 2 are false alarms ([report, in Chinese](guide/supabase-2026-12.md)) |
+| AI: public Appwrite, Clerk and Upstash docs (1 January 2027) | 38 hints. After human review, 17 are real contradictions, 13 leave something out and 8 are false alarms ([report, in Chinese](guide/unseen-2027-01.md)) |
 
 - The questions were written by an AI, so they do not show real-world accuracy. The hints on public docs were reviewed by a person, and most are not confirmed by Supabase.
 - Someone with write access can change the workflow, or change the documents and the approved value together. The report shows this, but only a second reviewer can stop it. This repository has one maintainer, so that process is untested.

@@ -295,7 +295,7 @@ def listed(hints, start=1):
         ]
         for o in h.get('opinions', ()):
             out.append(
-                f'- 复查：{o["verdict"]}。{plain(o["reason"])}'
+                f'- 复查：{"没有看出问题" if o["verdict"] == steps.WRONG else o["verdict"]}。{plain(o["reason"])}'
                 if h['verdict'] == steps.UNSURE
                 else f'- 复查：{plain(o["reason"])}'
             )
@@ -303,6 +303,8 @@ def listed(hints, start=1):
                 f'  - 依据 {code(f"{file} 第 {line} 行")}：{code(quote)}' for file, line, quote in o['evidence'][:3]
             ]
         out += [f'- 说明：{plain(h["note"])}'] if h.get('note') else []
+        if any(o['harm'] == '有' for o in h.get('opinions', ())):
+            out.append('- 影响：只看其中一处，照做可能会出错')
         out += [f'- 建议：{plain(h["suggestion"])}', '']
     return out + (['</details>', ''] if older else [])
 
@@ -310,25 +312,18 @@ def listed(hints, start=1):
 def render(hints, dropped, left, model, changed=(), notices=(), drafts=()):
     out = [MARK, '### AI 提醒（仅供参考，不影响合并）', '']
     checked = any('verdict' in h for h in hints)
-    refuted = [h for h in hints if h.get('verdict') == steps.WRONG]
-    hints = [h for h in hints if h.get('verdict') != steps.WRONG]
     limit = MAX_CHECKED if checked else MAX_HINTS
     if not hints:
         out.append('没有发现规则以外的矛盾。这不代表一定没有问题。')
     if checked:
-        shown = sorted(hints, key=lambda h: (steps.VERDICTS.index(h['verdict']), not h['new']))[:limit]
+        shown = sorted(
+            hints, key=lambda h: (steps.VERDICTS.index(h['verdict']), not h['new'], h['note'] == steps.DOUBT)
+        )[:limit]
         for verdict in steps.VERDICTS:
             if group := [h for h in shown if h['verdict'] == verdict]:
                 out += [f'#### {verdict}（{len(group)} 处）', ''] + listed(group, 1 + shown.index(group[0]))
     else:
         out += listed(hints[:limit])
-    if refuted:
-        out += [f'<details><summary>复查后认为不是问题的 {len(refuted)} 处（可展开核对）</summary>', '']
-        for h in refuted[:limit]:
-            where = '、'.join(code(f'{file} 第 {line} 行') for file, line in list(h['places'])[:4])
-            out += [f'- {plain(h["problem"])}（{where}）', f'  - 理由：{plain(h["opinions"][0]["reason"])}']
-            out += [f'  - 依据 {code(f"{f} 第 {n} 行")}：{code(q)}' for f, n, q in h['opinions'][0]['evidence'][:3]]
-        out += ['', '</details>', '']
     if drafts:
         text = json.dumps(drafts, ensure_ascii=False, indent=2).replace('```', "'''")
         out += ['<details><summary>可以登记成规则：以后由程序检查，不再调用 AI</summary>', '']
@@ -441,7 +436,6 @@ def pack(hints):
             places=[dict(file=f, quote=q) for (f, _), q in h['places'].items()],
         )
         for h in hints
-        if h.get('verdict') != steps.WRONG
     ]
     while rows:
         text = base64.b64encode(zlib.compress(json.dumps(dict(hints=rows), ensure_ascii=False).encode(), 9)).decode()
