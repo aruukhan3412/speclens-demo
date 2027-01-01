@@ -127,7 +127,7 @@ class Steps(unittest.TestCase):
             self.assertIn('数据库不能超过 1 GB', t)  # from a page that the hint does not name
             self.assertNotRegex(t, '[123一二两三] ?[次遍]')
 
-    def test_agreement_decides_and_false_alarms_are_folded_not_hidden(self):
+    def test_agreement_decides_and_only_a_person_dismisses(self):
         got = self.inspect({'recheck'}, [[ONE]], [opinion(), opinion()])
         self.assertIn('#### 确实矛盾（1 处）', self.text(got))
         unsure = opinion(unsure=True)
@@ -135,8 +135,7 @@ class Steps(unittest.TestCase):
         self.assertEqual(sum(s == steps.RECHECK for s, _ in self.sent), 1)  # a person has to look anyway
         no = opinion('误报', C, reason='说的不是同一件事')
         text = self.text(self.inspect({'recheck'}, [[ONE]], [no, no]))
-        self.assertNotIn('#### ', text)
-        for part in ('AI 认为不用改的 1 处', '说的不是同一件事', C, 'docs/a.md 第 5 行'):
+        for part in ('#### 待人工确认（1 处）', steps.DOUBT, '说的不是同一件事', C, 'docs/a.md 第 5 行'):
             self.assertIn(part, text)
 
     def test_disagreement_or_missing_proof_goes_to_a_person(self):
@@ -156,7 +155,7 @@ class Steps(unittest.TestCase):
                 self.assertIn(note, self.text(got))
         text = self.text(self.inspect({'recheck'}, [[ONE]], cases['两次复查的结论不同']))
         self.assertIn('复查：确实矛盾', text)
-        self.assertIn('复查：误报', text)
+        self.assertIn('复查：没有看出问题', text)
 
     def half(self, answers):
         """The first recheck never gives a usable answer."""
@@ -341,7 +340,6 @@ store.from("a").SignUrl("x.jpg", 60*time.Second)
             )
         for bad in ('', ai_hint.FOUND % 'AAAA', ai_hint.FOUND % '%%%'):
             self.assertEqual(ai_hint.unpack(bad), [])
-        self.assertEqual(ai_hint.pack([dict(first['hints'][0], verdict='误报')]), '')
 
     def test_unknown_switches_are_named(self):
         self.assertEqual(ai_hint.switches(' passes, recheck '), {'passes', 'recheck'})
@@ -367,11 +365,11 @@ class Benchmark(unittest.TestCase):
         ],
     )
 
-    def test_scores_tell_found_folded_and_unknown_apart(self):
+    def test_scores_tell_found_doubted_and_unknown_apart(self):
         h = lambda n, v: dict(problem=f'p{n}', verdict=v, places=[['a', n, 'x'], ['b', n + 2, 'x']])
         run = dict(group='g', run=1, hints=[h(10, '确实矛盾'), h(50, '误报'), h(90, '没有写全')])
-        shown, folded, other = bench.score(run, self.data)
-        self.assertEqual((list(shown), list(folded), other), (['real'], ['false'], ['p90']))
+        shown, doubted, other = bench.score(run, self.data)
+        self.assertEqual((list(shown), list(doubted), other), (['real'], ['false'], ['p90']))
         one_side = dict(run, hints=[dict(problem='p', places=[['a', 10, 'x'], ['c', 10, 'x']])])
         self.assertEqual(bench.score(one_side, self.data)[2], ['p'])
         failed = dict(group='g', run=2, hints=[], error='超时')

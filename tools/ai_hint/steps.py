@@ -24,8 +24,9 @@ STEPS = ('passes', 'samples', 'calls', 'pages', 'recheck', 'remember', 'draft')
 ON = tuple(s for s in STEPS if s != 'pages')  # one question for each page nearly doubles the cost and the hints
 VERDICT_FILE = 'ai-verdicts.json'
 REAL, PARTIAL, UNSURE, WRONG = '确实矛盾', '没有写全', '待人工确认', '误报'
-VERDICTS = (REAL, PARTIAL, UNSURE, WRONG)  # the order in the comment
+VERDICTS = (REAL, PARTIAL, UNSURE)  # the order in the comment. Only a person calls a hint a false alarm
 INCOMPLETE = '复查没有完成'
+DOUBT = '复查没有看出问题，请人工确认'  # listed last
 AROUND = 1500  # characters of the section on each side of a quotation
 RELATED = 8
 PASSAGE = 900
@@ -499,8 +500,7 @@ def numbers_differ(hint):
 
 
 def settle(hint, docs):
-    """Two opinions that agree decide. Folding a hint away also takes real quotations, and the program must not see
-    different numbers. Everything else is left to a person, with both opinions."""
+    """Two opinions that agree decide, except that the AI never dismisses a hint: that is left to a person."""
     opinions = []
     for o in hint['opinions']:
         if o is None:
@@ -524,6 +524,8 @@ def settle(hint, docs):
         verdict, note = UNSURE, '两处写的数值不同，程序不允许只凭 AI 排除，请人工确认'
     else:
         verdict, note = said.pop(), ''
+        if verdict == WRONG:
+            verdict, note = UNSURE, DOUBT
     if len(set(hint['answers'])) == 1:
         opinions = opinions[:1]
     hint.update(verdict=verdict, note=note, opinions=opinions)

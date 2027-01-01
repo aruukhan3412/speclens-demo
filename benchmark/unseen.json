@@ -1,0 +1,642 @@
+{
+ "note": "人工复核，2027 年 1 月 1 日。places 为原文位置。",
+ "sources": {
+  "appwrite": {
+   "repo": "appwrite/website",
+   "commit": "2381902247c76d43ad9e284edb0f2dabf548ae12",
+   "folders": "src/routes/docs/advanced/ 下的 billing、security"
+  },
+  "clerk": {
+   "repo": "clerk/clerk-docs",
+   "commit": "97055a4e1bd350f1e747bb458228328cef7ca24f",
+   "folders": "docs/guides/ 下的 billing、account-portal"
+  },
+  "upstash": {
+   "repo": "upstash/docs",
+   "commit": "5efb26915b215d0970862b71fa25d97849cee064",
+   "folders": "redis/ 下的 features、overall"
+  }
+ },
+ "cases": [
+  {
+   "id": "appwrite-0",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "免费版的额度怎么算",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/free/+page.markdoc",
+     "line": 13
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/pro/+page.markdoc",
+     "line": 24
+    }
+   ]
+  },
+  {
+   "id": "appwrite-1",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "什么时候扣款",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/payments/+page.markdoc",
+     "line": 27
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/payments/+page.markdoc",
+     "line": 19
+    }
+   ]
+  },
+  {
+   "id": "appwrite-3",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "还能不能新建开发密钥",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/dev-keys/+page.markdoc",
+     "line": 8
+    },
+    {
+     "file": "src/routes/docs/advanced/security/dev-keys/+page.markdoc",
+     "line": 32
+    },
+    {
+     "file": "src/routes/docs/advanced/security/dev-keys/+page.markdoc",
+     "line": 99
+    }
+   ]
+  },
+  {
+   "id": "appwrite-4",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "谁能新建项目",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/roles/+page.markdoc",
+     "line": 14
+    },
+    {
+     "file": "src/routes/docs/advanced/security/roles/+page.markdoc",
+     "line": 17
+    }
+   ]
+  },
+  {
+   "id": "appwrite-5",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "保证多高的可用率",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/soc2/+page.markdoc",
+     "line": 17
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/uptime-sla/+page.markdoc",
+     "line": 18
+    }
+   ]
+  },
+  {
+   "id": "appwrite-6",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "函数用量怎么算",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/compute/+page.markdoc",
+     "line": 52
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/compute/+page.markdoc",
+     "line": 21
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/compute/+page.markdoc",
+     "line": 58
+    }
+   ]
+  },
+  {
+   "id": "appwrite-7",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "数据库能不能加密",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/encryption/+page.markdoc",
+     "line": 6
+    },
+    {
+     "file": "src/routes/docs/advanced/security/encryption/+page.markdoc",
+     "line": 18
+    }
+   ]
+  },
+  {
+   "id": "appwrite-8",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "接口网址要不要写地区",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/dev-keys/+page.markdoc",
+     "line": 48
+    },
+    {
+     "file": "src/routes/docs/advanced/security/dev-keys/+page.markdoc",
+     "line": 75
+    }
+   ]
+  },
+  {
+   "id": "appwrite-9",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "用户编号怎么写",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/permissions/+page.markdoc",
+     "line": 68
+    },
+    {
+     "file": "src/routes/docs/advanced/security/permissions/+page.markdoc",
+     "line": 88
+    }
+   ]
+  },
+  {
+   "id": "appwrite-12",
+   "group": "appwrite",
+   "verdict": "确实矛盾",
+   "title": "Gold 客户有没有全天支持",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/support-sla/+page.markdoc",
+     "line": 35
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/support-sla/+page.markdoc",
+     "line": 29
+    }
+   ]
+  },
+  {
+   "id": "clerk-5",
+   "group": "clerk",
+   "verdict": "确实矛盾",
+   "title": "`has()` 检查的是谁",
+   "places": [
+    {
+     "file": "docs/guides/billing/for-b2c.mdx",
+     "line": 9
+    },
+    {
+     "file": "docs/guides/billing/for-b2c.mdx",
+     "line": 73
+    }
+   ]
+  },
+  {
+   "id": "upstash-2",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "1 GB 存储要多少钱",
+   "places": [
+    {
+     "file": "redis/overall/billing.mdx",
+     "line": 106
+    },
+    {
+     "file": "redis/overall/compare.mdx",
+     "line": 113
+    }
+   ]
+  },
+  {
+   "id": "upstash-4",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "数据库有几个副本",
+   "places": [
+    {
+     "file": "redis/features/replication.mdx",
+     "line": 5
+    },
+    {
+     "file": "redis/features/branching.mdx",
+     "line": 38
+    }
+   ]
+  },
+  {
+   "id": "upstash-5",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "不用时要不要付费",
+   "places": [
+    {
+     "file": "redis/overall/compare.mdx",
+     "line": 28
+    },
+    {
+     "file": "redis/overall/billing.mdx",
+     "line": 106
+    }
+   ]
+  },
+  {
+   "id": "upstash-8",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "请求头怎么拼写",
+   "places": [
+    {
+     "file": "redis/features/restapi.mdx",
+     "line": 196
+    },
+    {
+     "file": "redis/features/restapi.mdx",
+     "line": 203
+    }
+   ]
+  },
+  {
+   "id": "upstash-13",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "ElastiCache 有没有按用量收费",
+   "places": [
+    {
+     "file": "redis/overall/compare.mdx",
+     "line": 11
+    },
+    {
+     "file": "redis/overall/compare.mdx",
+     "line": 24
+    }
+   ]
+  },
+  {
+   "id": "upstash-16",
+   "group": "upstash",
+   "verdict": "确实矛盾",
+   "title": "Prod Pack 能不能提高容量",
+   "places": [
+    {
+     "file": "redis/overall/enterprise.mdx",
+     "line": 7
+    },
+    {
+     "file": "redis/overall/enterprise.mdx",
+     "line": 89
+    }
+   ]
+  },
+  {
+   "id": "appwrite-2",
+   "group": "appwrite",
+   "verdict": "没有写全",
+   "title": "找客服用邮件还是控制台",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/support-sla/+page.markdoc",
+     "line": 11
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/support-sla/+page.markdoc",
+     "line": 47
+    }
+   ]
+  },
+  {
+   "id": "appwrite-11",
+   "group": "appwrite",
+   "verdict": "没有写全",
+   "title": "用量超限会怎样",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/fair-use-policy/+page.markdoc",
+     "line": 21
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/fair-use-policy/+page.markdoc",
+     "line": 29
+    }
+   ]
+  },
+  {
+   "id": "appwrite-13",
+   "group": "appwrite",
+   "verdict": "没有写全",
+   "title": "防滥用包括什么",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/abuse-protection/+page.markdoc",
+     "line": 4
+    },
+    {
+     "file": "src/routes/docs/advanced/security/abuse-protection/+page.markdoc",
+     "line": 28
+    }
+   ]
+  },
+  {
+   "id": "appwrite-14",
+   "group": "appwrite",
+   "verdict": "没有写全",
+   "title": "存储的数据怎么加密",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/hipaa/+page.markdoc",
+     "line": 20
+    },
+    {
+     "file": "src/routes/docs/advanced/security/hipaa/+page.markdoc",
+     "line": 21
+    }
+   ]
+  },
+  {
+   "id": "appwrite-15",
+   "group": "appwrite",
+   "verdict": "没有写全",
+   "title": "证书机构用在哪些产品",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/security/tls/+page.markdoc",
+     "line": 10
+    },
+    {
+     "file": "src/routes/docs/advanced/security/tls/+page.markdoc",
+     "line": 23
+    }
+   ]
+  },
+  {
+   "id": "clerk-0",
+   "group": "clerk",
+   "verdict": "没有写全",
+   "title": "升级套餐什么时候生效",
+   "places": [
+    {
+     "file": "docs/guides/billing/overview.mdx",
+     "line": 90
+    },
+    {
+     "file": "docs/guides/billing/custom-plans.mdx",
+     "line": 123
+    }
+   ]
+  },
+  {
+   "id": "clerk-1",
+   "group": "clerk",
+   "verdict": "没有写全",
+   "title": "隐藏的套餐哪里看不到",
+   "places": [
+    {
+     "file": "docs/guides/billing/default-plans.mdx",
+     "line": 20
+    },
+    {
+     "file": "docs/guides/billing/for-b2b.mdx",
+     "line": 30
+    }
+   ]
+  },
+  {
+   "id": "clerk-7",
+   "group": "clerk",
+   "verdict": "没有写全",
+   "title": "续费时怎么算席位",
+   "places": [
+    {
+     "file": "docs/guides/billing/seat-based-plans.mdx",
+     "line": 55
+    },
+    {
+     "file": "docs/guides/billing/seat-based-plans.mdx",
+     "line": 66
+    }
+   ]
+  },
+  {
+   "id": "upstash-1",
+   "group": "upstash",
+   "verdict": "没有写全",
+   "title": "能不能增加地区",
+   "places": [
+    {
+     "file": "redis/features/globaldatabase.mdx",
+     "line": 37
+    },
+    {
+     "file": "redis/features/globaldatabase.mdx",
+     "line": 144
+    }
+   ]
+  },
+  {
+   "id": "upstash-3",
+   "group": "upstash",
+   "verdict": "没有写全",
+   "title": "备份能保留几天",
+   "places": [
+    {
+     "file": "redis/features/backup.mdx",
+     "line": 35
+    },
+    {
+     "file": "redis/overall/enterprise.mdx",
+     "line": 60
+    }
+   ]
+  },
+  {
+   "id": "upstash-6",
+   "group": "upstash",
+   "verdict": "没有写全",
+   "title": "预算能不能封顶",
+   "places": [
+    {
+     "file": "redis/overall/compare.mdx",
+     "line": 136
+    },
+    {
+     "file": "redis/overall/billing.mdx",
+     "line": 98
+    }
+   ]
+  },
+  {
+   "id": "upstash-11",
+   "group": "upstash",
+   "verdict": "没有写全",
+   "title": "整个地区故障时能否使用",
+   "places": [
+    {
+     "file": "redis/features/globaldatabase.mdx",
+     "line": 93
+    },
+    {
+     "file": "redis/features/globaldatabase.mdx",
+     "line": 125
+    }
+   ]
+  },
+  {
+   "id": "upstash-12",
+   "group": "upstash",
+   "verdict": "没有写全",
+   "title": "一个可用区故障时会怎样",
+   "places": [
+    {
+     "file": "redis/features/replication.mdx",
+     "line": 20
+    },
+    {
+     "file": "redis/features/replication.mdx",
+     "line": 37
+    }
+   ]
+  },
+  {
+   "id": "appwrite-10",
+   "group": "appwrite",
+   "verdict": "误报",
+   "title": "查不到数据算不算一次",
+   "places": [
+    {
+     "file": "src/routes/docs/advanced/billing/database-reads-and-writes/+page.markdoc",
+     "line": 24
+    },
+    {
+     "file": "src/routes/docs/advanced/billing/database-reads-and-writes/+page.markdoc",
+     "line": 27
+    }
+   ]
+  },
+  {
+   "id": "clerk-2",
+   "group": "clerk",
+   "verdict": "误报",
+   "title": "关闭登录页后返回什么",
+   "places": [
+    {
+     "file": "docs/guides/account-portal/hosted-auth.mdx",
+     "line": 153
+    },
+    {
+     "file": "docs/guides/account-portal/hosted-auth.mdx",
+     "line": 170
+    },
+    {
+     "file": "docs/guides/account-portal/hosted-auth.mdx",
+     "line": 182
+    }
+   ]
+  },
+  {
+   "id": "clerk-3",
+   "group": "clerk",
+   "verdict": "误报",
+   "title": "网址中的占位符",
+   "places": [
+    {
+     "file": "docs/guides/billing/custom-plans.mdx",
+     "line": 49
+    },
+    {
+     "file": "docs/guides/billing/custom-plans.mdx",
+     "line": 61
+    }
+   ]
+  },
+  {
+   "id": "clerk-4",
+   "group": "clerk",
+   "verdict": "误报",
+   "title": "密钥占位符的名字",
+   "places": [
+    {
+     "file": "docs/guides/billing/custom-plans.mdx",
+     "line": 54
+    },
+    {
+     "file": "docs/guides/billing/custom-plans.mdx",
+     "line": 64
+    }
+   ]
+  },
+  {
+   "id": "clerk-6",
+   "group": "clerk",
+   "verdict": "误报",
+   "title": "永久折扣会不会结束",
+   "places": [
+    {
+     "file": "docs/guides/billing/free-and-complimentary-access.mdx",
+     "line": 30
+    },
+    {
+     "file": "docs/guides/billing/free-and-complimentary-access.mdx",
+     "line": 61
+    }
+   ]
+  },
+  {
+   "id": "upstash-0",
+   "group": "upstash",
+   "verdict": "误报",
+   "title": "什么时候不能写入",
+   "places": [
+    {
+     "file": "redis/features/replication.mdx",
+     "line": 37
+    },
+    {
+     "file": "redis/overall/enterprise.mdx",
+     "line": 24
+    }
+   ]
+  },
+  {
+   "id": "upstash-9",
+   "group": "upstash",
+   "verdict": "误报",
+   "title": "分支显示在哪里",
+   "places": [
+    {
+     "file": "redis/features/branching.mdx",
+     "line": 53
+    },
+    {
+     "file": "redis/features/branching.mdx",
+     "line": 77
+    }
+   ]
+  },
+  {
+   "id": "upstash-10",
+   "group": "upstash",
+   "verdict": "误报",
+   "title": "数据在不在内存里",
+   "places": [
+    {
+     "file": "redis/features/durability.mdx",
+     "line": 19
+    },
+    {
+     "file": "redis/features/durability.mdx",
+     "line": 25
+    }
+   ]
+  }
+ ]
+}
