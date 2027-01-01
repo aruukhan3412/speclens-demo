@@ -234,6 +234,7 @@ def odd_calls(docs):
         return dict(
             problem=problem,
             suggestion='确认哪一种写法正确，再统一示例。',
+            by=['calls'],
             places=[dict(file=f, quote=q) for f, q in places],
         )
 
@@ -293,6 +294,7 @@ def merge(hints):
                     **{p: q for p, q in hint['places'].items() if p not in known['places']},
                 }
                 known['also'].append(hint['problem'])
+                known['by'] = sorted({*known.get('by', ()), *hint.get('by', ())})
                 known['new'] = known['new'] or hint['new']
                 break
         else:

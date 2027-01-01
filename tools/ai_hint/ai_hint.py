@@ -499,13 +499,14 @@ def inspect(
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         waiting = [pool.submit(ask, text, key, model, system, read, finding, effort[0]) for text, system in jobs]
-        for job in waiting:
+        for job, (_, system) in zip(waiting, jobs):
             try:
                 found, used = job.result()
             except Unfinished as reason:
                 errors.append(reason)
                 continue
-            raw += found
+            by = {SYSTEM: 'whole', steps.SAMPLES: 'samples', steps.PAGE: 'pages'}[system]
+            raw += [dict(h, by=[by]) for h in found]
             count(used)
         if errors and len(errors) == len(jobs):
             raise errors[0]
