@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 STEPS = ('passes', 'samples', 'calls', 'pages', 'recheck', 'remember', 'draft')
+ON = tuple(s for s in STEPS if s != 'pages')  # one question for each page nearly doubles the cost and the hints
 VERDICT_FILE = 'ai-verdicts.json'
 REAL, PARTIAL, UNSURE, WRONG = '确实矛盾', '没有写全', '待人工确认', '误报'
 VERDICTS = (REAL, PARTIAL, UNSURE, WRONG)  # the order in the comment

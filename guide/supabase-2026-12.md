@@ -57,7 +57,7 @@
 - **数据库额度：** Supabase 在 2025 年 1 月[公告](https://github.com/orgs/supabase/discussions/33121)中改为按项目计算，因此按组织合计的说法可能没有更新。
 - **Python 示例：** 用官方 Python 工具（storage3 2.34.3）模拟运行，第 309 行的写法不会报错，但宽和高会被忽略，下载的是原图。2026 年 9 月 8 日已有人提交[修改请求](https://github.com/supabase/supabase/pull/50136)，早于 SpecLens。
 
-根据这些遗漏，1.7.0 改为多查几遍，并单独比较代码示例，效果见[评测](../benchmark/README.md)。
+根据这些遗漏，1.7.0 改为多查几遍，并单独比较代码示例；1.8.0 再由程序比较示例写法，其中两处示例问题每次都能找到。效果见[评测](../benchmark/README.md)。
 
 ## 是谁找出来的
 

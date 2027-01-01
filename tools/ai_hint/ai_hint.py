@@ -382,7 +382,9 @@ def comment(body, repo, number, token, only_update=False):
 
 def switches(text):
     """SPECLENS_AI_STEPS is a repository variable, so a pull request cannot change it. "none" asks one question, as before 1.7."""
-    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.STEPS)
+    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.ON)
+    if 'all' in chosen:
+        chosen = chosen - {'all'} | set(steps.ON)
     if chosen == {'none'}:
         return set()
     if unknown := chosen - set(steps.STEPS):
