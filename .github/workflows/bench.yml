@@ -1,0 +1,33 @@
+name: AI bench
+on:
+  push:
+    branches: [ai-bench]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        job: [questions, functions, projects, storage, billing]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pages
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/supabase/supabase /tmp/pages
+          cd /tmp/pages
+          git sparse-checkout set apps/docs/content/guides
+          git checkout -q 18c714d4d54b7b7a6ac77217a416e4643945b880
+      - name: Ask
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          JOB: ${{ matrix.job }}
+        run: |
+          if [ "$JOB" = questions ]; then python3 benchmark/old/run.py --steps recheck --times 2; exit; fi
+          python3 benchmark/run.py /tmp/pages --group "$JOB" --steps passes,samples,calls,pages,recheck --runs 2 --max-usd 3 --pay
+          for f in benchmark/results/*.json; do echo "RESULT $(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1])),ensure_ascii=False))' "$f")"; done
