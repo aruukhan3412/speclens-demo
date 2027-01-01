@@ -44,6 +44,21 @@
 - 付费项目能否暂停：[暂停项目页第 10 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/free-project-pausing.mdx?plain=1#L10)说的是用户不能主动暂停，[计费问答页第 132 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/billing-faq.mdx?plain=1#L132)说的是平台对超额用户的限制，不是同一件事。
 - 断点续传的 24 小时期限：[断点续传页第 323 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/resumable-uploads.mdx?plain=1#L323)说的是一般情况，[上传问答页第 35 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/uploads/faq.mdx?plain=1#L35)说的是最后一次请求在到期前已经发出的情形。漏写这一例外不影响使用。
 
+## 当时漏掉的矛盾（3 处）
+
+2027 年 1 月 1 日重新检查同一批文档，又发现 3 处。人工复核后，都是确实矛盾。
+
+| 问题 | 两种说法 | 当时为什么漏掉 |
+| --- | --- | --- |
+| 签名网址的示例多久到期？ | [JavaScript 示例](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/serving/image-transformations.mdx?plain=1#L152)等：`60000`，约 16.7 小时<br>[Swift 示例](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/serving/image-transformations.mdx?plain=1#L184)等：`60`，1 分钟<br>单位都是秒，页面没有写明 | AI 没有发现 |
+| 免费版的 500 MB 数据库额度怎么算？ | [计费页第 68 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/billing-on-supabase.mdx?plain=1#L68)：每个项目 500 MB<br>[数据库大小页第 148 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/platform/database-size.mdx?plain=1#L148)：按整个组织合计 | 两页分在不同的组，没有一起交给 AI |
+| Python 下载图片时怎样设置尺寸？ | [第 309 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/serving/image-transformations.mdx?plain=1#L305-L312)：直接写宽和高<br>[第 588 行](https://github.com/supabase/supabase/blob/18c714d4d54b7b7a6ac77217a416e4643945b880/apps/docs/content/guides/storage/serving/image-transformations.mdx?plain=1#L584-L592)：设置须放在 `transform` 中 | 更早的一次运行提示过，这一次没有 |
+
+- **数据库额度：** Supabase 在 2025 年 1 月[公告](https://github.com/orgs/supabase/discussions/33121)中改为按项目计算，因此按组织合计的说法可能没有更新。
+- **Python 示例：** 用官方 Python 工具（storage3 2.34.3）模拟运行，第 309 行的写法不会报错，但宽和高会被忽略，下载的是原图。2026 年 9 月 8 日已有人提交[修改请求](https://github.com/supabase/supabase/pull/50136)，早于 SpecLens。
+
+根据这些遗漏，1.7.0 改为多查几遍，并单独比较代码示例，效果见[评测](../benchmark/README.md)。
+
 ## 是谁找出来的
 
 - **AI 找矛盾。** 由 `deepseek-flash` 通读文档并提出提醒。这些内容没有事先登记规则，程序无法发现。
@@ -54,7 +69,7 @@
 
 ## 局限
 
-- 每组文档运行两次，两次列出的内容不完全相同，因此一定还有没发现的矛盾。
+- 每组文档运行两次，两次列出的内容不完全相同，因此会有遗漏，已知的 3 处见上文。
 - 只比较文档之间是否一致，没有在线上实际测试哪种说法正确。
 - 链接指向 2026 年 12 月 31 日的文档版本，被引用的句子在当时仍然存在。
 - 同一次运行还检查了 Neon 的文档，列出 5 处，尚未全部复核，因此不列入本报告。

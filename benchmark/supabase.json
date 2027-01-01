@@ -383,6 +383,102 @@
     ]
    ],
    "group": "storage"
+  },
+  {
+   "id": "expires-60000",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 152,
+      "text": "supabase.storage.from('bucket').createSignedUrl('image.jpg', 60000, {"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 165,
+      "text": "final url = await supabase.storage.from('bucket').createSignedUrl("
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 209,
+      "text": "var url = await supabase.Storage.From(\"bucket\").CreateSignedUrl(\"image.jpg\", 60000, new TransformOptions"
+     },
+     {
+      "file": "apps/docs/content/guides/platform/manage-your-usage/storage-image-transformations.mdx",
+      "line": 15,
+      "text": "supabase.storage.from('bucket').createSignedUrl('image-1.jpg', 60000, {"
+     },
+     {
+      "file": "apps/docs/content/guides/platform/manage-your-usage/storage-image-transformations.mdx",
+      "line": 24,
+      "text": "supabase.storage.from('bucket').createSignedUrl('image-2.jpg', 60000, {"
+     },
+     {
+      "file": "apps/docs/content/guides/platform/manage-your-usage/storage-image-transformations.mdx",
+      "line": 33,
+      "text": "supabase.storage.from('bucket').createSignedUrl('image-2.jpg', 60000, {"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 184,
+      "text": "expiresIn: 60,"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 198,
+      "text": "val url = supabase.storage.from(\"bucket\").createSignedUrl(\"image.jpg\", 60.seconds) {"
+     }
+    ]
+   ],
+   "group": "storage"
+  },
+  {
+   "id": "free-500mb",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/platform/billing-on-supabase.mdx",
+      "line": 68,
+      "text": "| Database Size                    | 500 MB per project       | 8 GB disk per project included, then <Price price=\"0.125\" /> per GB | Custom     |"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/platform/database-size.mdx",
+      "line": 148,
+      "text": "Separate from the per-project read-only mode above, your organization can be placed under a [Fair Use](/docs/guides/platform/billing-faq#fair-use-policy) servic"
+     }
+    ]
+   ],
+   "group": "billing"
+  },
+  {
+   "id": "python-transform",
+   "verdict": "确实矛盾",
+   "reviewed": true,
+   "sides": [
+    [
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 309,
+      "text": "'width': 800,"
+     }
+    ],
+    [
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 588,
+      "text": "'transform': {"
+     }
+    ]
+   ],
+   "group": "storage"
   }
  ]
 }
