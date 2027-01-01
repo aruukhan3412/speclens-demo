@@ -139,6 +139,7 @@ def main():
     parser.add_argument('--data', type=Path, default=HERE / 'supabase.json')
     parser.add_argument('--steps', default='none')
     parser.add_argument('--effort', default='', help='low, high, or low/high for finding and checking again')
+    parser.add_argument('--added', action='store_true', help='leave out the question about all pages at once')
     parser.add_argument('--groups', default='')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--free', action='store_true')
@@ -177,7 +178,9 @@ def main():
             sent, left = ai.choose(docs, docs)
             run = dict(group=group['name'], run=number, left=left)
             try:
-                got = ai.inspect(docs, docs, sent, key, model, chosen, effort=ai.efforts(args.effort))
+                got = ai.inspect(
+                    docs, docs, sent, key, model, chosen, effort=ai.efforts(args.effort), whole=not args.added
+                )
                 hints = [dict(h, places=[[f, n, q] for (f, n), q in h['places'].items()]) for h in got['hints']]
                 run |= dict(got, hints=hints)
             except ai.Unfinished as reason:

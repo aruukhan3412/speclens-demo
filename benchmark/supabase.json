@@ -475,6 +475,21 @@
       "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
       "line": 588,
       "text": "'transform': {"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 224,
+      "text": "To download a transformed image, pass the `transform` option to the `download` function."
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 436,
+      "text": "'transform': {"
+     },
+     {
+      "file": "apps/docs/content/guides/storage/serving/image-transformations.mdx",
+      "line": 717,
+      "text": "'transform': {"
      }
     ]
    ],

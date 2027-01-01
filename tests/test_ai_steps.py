@@ -55,6 +55,8 @@ class Steps(unittest.TestCase):
                     problem = text.split('\n')[1]
                     turns[problem] = turns.get(problem, -1) + 1
                     answer = opinions[turns[problem]]
+                elif system == steps.PAGE:
+                    answer = dict(hints=[])
                 elif system == steps.SAMPLES:
                     answer = dict(hints=list(samples))
                 else:
@@ -63,7 +65,9 @@ class Steps(unittest.TestCase):
                         raise TimeoutError
                     answer = dict(hints=list(finds[number]))
             content = json.dumps(answer, ensure_ascii=False)
-            return dict(choices=[dict(finish_reason='stop', message=dict(content=content))], usage=dict(prompt_tokens=1))
+            return dict(
+                choices=[dict(finish_reason='stop', message=dict(content=content))], usage=dict(prompt_tokens=1)
+            )
 
         with mock.patch.object(ai_hint, 'send', send):
             return ai_hint.inspect(docs, {}, sorted(docs), 'k', 'm', set(chosen), verdicts=verdicts)
@@ -167,7 +171,9 @@ class Steps(unittest.TestCase):
             return self.inspect({'recheck'}, [[ONE]], [answers[1], answers[1]])
 
     def test_a_judged_false_alarm_stays_away_until_the_text_changes(self):
-        judged = [dict(verdict='误报', reason='x', places=[dict(file='docs/a.md', text=A), dict(file='docs/b.md', text=B)])]
+        judged = [
+            dict(verdict='误报', reason='x', places=[dict(file='docs/a.md', text=A), dict(file='docs/b.md', text=B)])
+        ]
         got = self.inspect({'remember'}, [[ONE, TWO]], verdicts=judged)
         self.assertEqual([h['problem'] for h in got['hints']], [TWO['problem']])
         self.assertIn('另有 1 处人工已判断为误报', self.text(got))
@@ -176,7 +182,9 @@ class Steps(unittest.TestCase):
         self.assertEqual(len(self.inspect({'remember'}, [[changed]], docs=docs, verdicts=judged)['hints']), 1)
         real = [dict(judged[0], verdict='确实矛盾')]
         self.assertEqual(len(self.inspect({'remember'}, [[ONE]], verdicts=real)['hints']), 1)
-        self.assertEqual(len(self.inspect({'remember'}, [[ONE]], verdicts=[1, {}, dict(verdict='误报', places=1)])['hints']), 1)
+        self.assertEqual(
+            len(self.inspect({'remember'}, [[ONE]], verdicts=[1, {}, dict(verdict='误报', places=1)])['hints']), 1
+        )
 
     def test_the_ai_alone_cannot_dismiss_two_different_numbers(self):
         docs = {'docs/a.md': '# 上传\n\n单个文件最大 5 GB。\n', 'docs/b.md': '# 接口\n\n单个文件最大 500 GB。\n'}
@@ -195,9 +203,15 @@ class Steps(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for name, line in (('a', '单个文件最大 5 GB。'), ('b', '接口的单个文件最大为 500 GB。')):
                 (Path(tmp) / f'{name}.md').write_text(f'# 上传\n\n{line}\n', encoding='utf8')
-            h = dict(problem='上限不同', verdict='确实矛盾', places={('a.md', 3): '单个文件最大 5 GB。', ('b.md', 3): '接口的单个文件最大为 500 GB。'})
+            h = dict(
+                problem='上限不同',
+                verdict='确实矛盾',
+                places={('a.md', 3): '单个文件最大 5 GB。', ('b.md', 3): '接口的单个文件最大为 500 GB。'},
+            )
             rule = steps.drafts(tmp, [h])[0]
-            self.assertEqual([s['line'] for s in rule['sources']], ['单个文件最大 {value} GB。', '接口的单个文件最大为 {value} GB。'])
+            self.assertEqual(
+                [s['line'] for s in rule['sources']], ['单个文件最大 {value} GB。', '接口的单个文件最大为 {value} GB。']
+            )
             self.assertIs(rule['trial'], True)
             self.assertEqual(steps.drafts(tmp, [dict(h, verdict='误报')]), [])
             self.assertIsNone(steps.template('建议不超过 6 MB。单个文件最大 5 GB。'))  # which of the two is meant?
@@ -240,7 +254,9 @@ class Steps(unittest.TestCase):
                 body = ai_hint.check(new, old, 'k', 'm', dict(STEPS='none'))
                 self.assertRaises(ai_hint.Same, ai_hint.check, new, old, 'k', 'm', dict(STEPS='none'), body)
                 self.assertEqual(len(calls), 1)
-                ai_hint.check(new, old, 'k', 'm', dict(STEPS='none', EFFORT='low'), body)  # another setting is another question
+                ai_hint.check(
+                    new, old, 'k', 'm', dict(STEPS='none', EFFORT='low'), body
+                )  # another setting is another question
                 (new / 'docs/a.md').write_text(DOCS['docs/a.md'] + '又改了一句。\n', encoding='utf8')
                 ai_hint.check(new, old, 'k', 'm', dict(STEPS='none'), body)
                 self.assertEqual(len(calls), 3)
@@ -264,9 +280,71 @@ class Steps(unittest.TestCase):
                 self.assertEqual(steps.judge(got, DOCS), verdict)
         self.assertIsNone(steps.read_opinion(json.dumps(opinion(harm='也许'))))
 
+    def test_the_program_points_at_the_sample_that_stands_out(self):
+        page = """# 下载
+
+```python
+store.from_('a').download('x.jpg', {'width': 800})
+```
+
+```python
+store.from_('a').download('x.jpg', {'transform': {'width': 200}})
+```
+
+```python
+store.from_('b').download('y.jpg', {'transform': {'width': 300, 'height': 2}})
+```
+
+# 签名
+
+```js
+store.from('a').sign_url('x.jpg', 60000)
+```
+
+```swift
+store.from("a").signURL("x.jpg", expiresIn: 60)
+```
+
+```go
+store.from("a").SignUrl("x.jpg", 60*time.Second)
+```
+"""
+        docs = {'docs/e.md': page}
+        odd = steps.odd_calls(docs)
+        self.assertEqual(len(odd), 2)  # sign_url and signURL are one name, time.Second says its unit
+        for h in odd:
+            self.assertTrue(all(steps.locate(p['quote'], docs[p['file']]) for p in h['places']))
+        fine = page.replace("{'width': 800}", "{'transform': {'width': 800}}").replace('60000', '60')
+        self.assertEqual(steps.odd_calls({'docs/e.md': fine}), [])
+        got = self.inspect({'calls', 'recheck'}, [[]], [opinion(), opinion()], docs=docs)
+        self.assertEqual(len(got['hints']), 2)  # found without the AI, judged by it
+
+    def test_each_changed_page_is_asked_about_alone(self):
+        docs = dict(DOCS, **{'docs/long.md': '# 缓存\n\n' + '参数不同也会命中缓存。' * 200})
+        self.inspect({'pages'}, [[]], docs=docs)
+        alone = [t for s, t in self.sent if s == steps.PAGE]
+        self.assertEqual(len(alone), 1)
+        self.assertIn('docs/long.md', alone[0])
+
+    def test_what_was_found_is_kept_until_the_text_changes(self):
+        first = self.inspect({'remember'}, [[ONE]])
+        hidden = ai_hint.pack(first['hints'])
+        earlier = ai_hint.unpack('留言' + hidden)
+        self.assertEqual([h['problem'] for h in earlier], [ONE['problem']])
+        run = lambda docs, chosen: ai_hint.inspect(docs, {}, sorted(docs), 'k', 'm', chosen, earlier=earlier)
+        with mock.patch.object(ai_hint, 'ask', lambda *a, **k: ([], {})):
+            self.assertEqual(len(run(DOCS, {'remember'})['hints']), 1)  # the AI did not see it this time
+            self.assertEqual(
+                len(run(dict(DOCS, **{'docs/b.md': '# 暂停\n\n随时可以恢复。\n'}), {'remember'})['hints']), 0
+            )
+        for bad in ('', ai_hint.FOUND % 'AAAA', ai_hint.FOUND % '%%%'):
+            self.assertEqual(ai_hint.unpack(bad), [])
+        self.assertEqual(ai_hint.pack([dict(first['hints'][0], verdict='误报')]), '')
+
     def test_unknown_switches_are_named(self):
         self.assertEqual(ai_hint.switches(' passes, recheck '), {'passes', 'recheck'})
-        self.assertEqual(ai_hint.switches(None), set(steps.STEPS))
+        self.assertEqual(ai_hint.switches(None), set(steps.STEPS) - {'pages'})
+        self.assertEqual(ai_hint.switches('all,pages'), set(steps.STEPS))
         self.assertEqual(ai_hint.switches('none'), set())
         with self.assertRaises(ai_hint.Unfinished):
             ai_hint.switches('pases')
@@ -298,7 +376,10 @@ class Benchmark(unittest.TestCase):
         self.assertIn('没有跑完', bench.table([run, failed], self.data))
 
     def test_nothing_is_paid_without_saying_so(self):
-        with mock.patch.object(ai_hint, 'send', side_effect=AssertionError), mock.patch.object(sys, 'argv', ['run.py', '.']):
+        with (
+            mock.patch.object(ai_hint, 'send', side_effect=AssertionError),
+            mock.patch.object(sys, 'argv', ['run.py', '.']),
+        ):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as err:
                 bench.main()
         self.assertIn('--pay', err.getvalue())

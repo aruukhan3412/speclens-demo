@@ -5,6 +5,7 @@ Exit code 1 means that readers could not be told the result: the comment was not
 Standard library only. The key is read from DEEPSEEK_API_KEY and is never printed."""
 
 import argparse
+import base64
 import concurrent.futures
 import difflib
 import hashlib
@@ -17,6 +18,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I does not look beside this file
@@ -37,7 +39,9 @@ MAX_ASKED = 30
 MAX_HINTS = 10
 MAX_CHECKED = 20  # the same limit once every hint was checked a second time
 PASSES = 3
-WORKERS = 6
+WORKERS = 12
+MAX_PAGES = 30  # pages that are also asked about one by one
+FOUND = '<!-- speclens-ai-found:%s -->'
 SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒，不做决定。
 
 只报告同时满足以下条件的问题：
@@ -378,7 +382,9 @@ def comment(body, repo, number, token, only_update=False):
 
 def switches(text):
     """SPECLENS_AI_STEPS is a repository variable, so a pull request cannot change it. "none" asks one question, as before 1.7."""
-    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.STEPS)
+    chosen = {x.strip() for x in (text or '').split(',') if x.strip()} or set(steps.ON)
+    if 'all' in chosen:
+        chosen = chosen - {'all'} | set(steps.ON)
     if chosen == {'none'}:
         return set()
     if unknown := chosen - set(steps.STEPS):
@@ -426,10 +432,52 @@ def recheck(pool, hints, docs, key, model, until, effort=''):
     return usage
 
 
+def pack(hints):
+    """What was found, hidden in our own comment, so that the next push does not depend on finding it again."""
+    rows = [
+        dict(
+            problem=h['problem'],
+            suggestion=h['suggestion'],
+            places=[dict(file=f, quote=q) for (f, _), q in h['places'].items()],
+        )
+        for h in hints
+        if h.get('verdict') != steps.WRONG
+    ]
+    while rows:
+        text = base64.b64encode(zlib.compress(json.dumps(dict(hints=rows), ensure_ascii=False).encode(), 9)).decode()
+        if len(text) <= 15_000:
+            return FOUND % text
+        rows.pop()
+    return ''
+
+
+def unpack(body):
+    m = re.search(FOUND % r'([A-Za-z0-9+/=]+)', body or '')
+    if not m:
+        return []
+    try:
+        return read(zlib.decompressobj().decompress(base64.b64decode(m[1]), 1_000_000).decode()) or []
+    except (ValueError, zlib.error):
+        return []
+
+
 def inspect(
-    docs, base, sent, key, model, chosen=frozenset(), policies=(), known=(), accepted=(), verdicts=(), effort=('', '')
+    docs,
+    base,
+    sent,
+    key,
+    model,
+    chosen=frozenset(),
+    policies=(),
+    known=(),
+    accepted=(),
+    verdicts=(),
+    effort=('', ''),
+    earlier=(),
+    whole=True,
 ):
-    """Find hints and, where switched on, check each of them again. The comment and the benchmark both use this."""
+    """Find hints and, where switched on, check each of them again. The comment and the benchmark both use this.
+    `whole` is off only in the benchmark, to measure the added questions alone."""
     until = time.monotonic() + SECONDS
     readable = {n: docs[n] for n in sent}
     # Without later steps the finder may use all the time.
@@ -437,9 +485,14 @@ def inspect(
     jobs = [
         (question(docs, base, order, policies), SYSTEM)
         for order in steps.orders(sent, PASSES if 'passes' in chosen else 1)
+        if whole
     ]
+    changed = [n for n in sent if docs[n] != base.get(n)] or sent
     if 'samples' in chosen and (text := steps.samples(readable, sent, MAX_CHARS)):
         jobs.append((text, steps.SAMPLES))
+    if 'pages' in chosen:
+        long = [n for n in changed if len(docs[n]) > 1500][:MAX_PAGES]
+        jobs += [(f'<文档 路径="{n}">\n{docs[n]}\n</文档>\n\n请检查这一页前后有没有矛盾。', steps.PAGE) for n in long]
     usage, notices, raw, errors = dict(prompt_tokens=0, completion_tokens=0), [], [], []
 
     def count(used):
@@ -448,20 +501,26 @@ def inspect(
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         waiting = [pool.submit(ask, text, key, model, system, read, finding, effort[0]) for text, system in jobs]
-        for job in waiting:
+        for job, (_, system) in zip(waiting, jobs):
             try:
                 found, used = job.result()
             except Unfinished as reason:
                 errors.append(reason)
                 continue
-            raw += found
+            by = {SYSTEM: 'whole', steps.SAMPLES: 'samples', steps.PAGE: 'pages'}[system]
+            raw += [dict(h, by=[by]) for h in found]
             count(used)
-        if len(errors) == len(jobs):
+        if errors and len(errors) == len(jobs):
             raise errors[0]
         if errors:
             notices.append(f'AI 共查 {len(jobs)} 次，其中 {len(errors)} 次没有完成。')
         kept, dropped = verify(raw, readable, base, known, accepted)
-        if len(jobs) > 1:
+        if 'calls' in chosen:
+            odd, _ = verify(steps.odd_calls(readable), readable, base, known, accepted)
+            kept += [h for h in odd if any(f in changed for f, _ in h['places'])]
+        if 'remember' in chosen:
+            kept += verify(earlier, docs, base, known, accepted)[0]  # only what still stands in the text
+        if chosen:
             kept = steps.merge(kept)
         if 'remember' in chosen:
             kept, silent = steps.recall(kept, docs, verdicts)
@@ -493,12 +552,13 @@ def check(root, base_root, key, model, options=None, before=''):
     asked = ASKED % hashlib.sha256(json.dumps(everything, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     if asked in before:
         raise Same
-    got = inspect(docs, base, sent, key, model, chosen, policies, known, accepted, verdicts, effort)
+    got = inspect(docs, base, sent, key, model, chosen, policies, known, accepted, verdicts, effort, unpack(before))
     print(f'用量：输入 {got["usage"]["prompt_tokens"]}，输出 {got["usage"]["completion_tokens"]} tokens')
     drafts = steps.drafts(root, got['hints']) if 'draft' in chosen else []
     body = render(got['hints'], got['dropped'], left, model, unread, got['notices'], drafts)
     # An answer with missing parts may be asked for again.
-    return body if got['unfinished'] else f'{body}\n{asked}'
+    hidden = [pack(got['hints']) if 'remember' in chosen else '', '' if got['unfinished'] else asked]
+    return '\n'.join([body, *filter(None, hidden)])
 
 
 def main():
@@ -507,11 +567,10 @@ def main():
     parser.add_argument('--base', required=True)
     args = parser.parse_args()
     env = os.environ
-    skipped, unfinished = False, ''
+    skipped, unfinished, before = False, '', ''
     try:
         key, model = env.get('DEEPSEEK_API_KEY', '').strip(), env.get('SPECLENS_AI_MODEL') or MODEL
         options = {name: env.get(f'SPECLENS_AI_{name}', '') for name in ('STEPS', 'EFFORT', 'CHARS')}
-        before = ''
         if key and env.get('PR_NUMBER') and env.get('GITHUB_TOKEN'):
             try:
                 before = (previous(env['GITHUB_REPOSITORY'], env['PR_NUMBER'], env['GITHUB_TOKEN']) or {}).get(
@@ -536,6 +595,8 @@ def main():
             '这不代表文档没有问题，请人工查看本次改动，或稍后重新运行。规则检查不受影响。'
         )
         print(f'::warning::AI 提醒没有完成检查：{unfinished}')
+    if (skipped or unfinished) and (kept := re.search(FOUND % r'[A-Za-z0-9+/=]+', before)):
+        body += f'\n{kept[0]}'
     print(body)
     if env.get('GITHUB_STEP_SUMMARY'):
         with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as f:
