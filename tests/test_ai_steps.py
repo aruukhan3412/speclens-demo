@@ -55,6 +55,8 @@ class Steps(unittest.TestCase):
                     problem = text.split('\n')[1]
                     turns[problem] = turns.get(problem, -1) + 1
                     answer = opinions[turns[problem]]
+                elif system == steps.PAGE:
+                    answer = dict(hints=[])
                 elif system == steps.SAMPLES:
                     answer = dict(hints=list(samples))
                 else:
@@ -263,6 +265,65 @@ class Steps(unittest.TestCase):
                 got = steps.read_opinion(json.dumps(opinion(**more)))
                 self.assertEqual(steps.judge(got, DOCS), verdict)
         self.assertIsNone(steps.read_opinion(json.dumps(opinion(harm='也许'))))
+
+    def test_the_program_points_at_the_sample_that_stands_out(self):
+        page = """# 下载
+
+```python
+store.from_('a').download('x.jpg', {'width': 800})
+```
+
+```python
+store.from_('a').download('x.jpg', {'transform': {'width': 200}})
+```
+
+```python
+store.from_('b').download('y.jpg', {'transform': {'width': 300, 'height': 2}})
+```
+
+# 签名
+
+```js
+store.from('a').sign_url('x.jpg', 60000)
+```
+
+```swift
+store.from("a").signURL("x.jpg", expiresIn: 60)
+```
+
+```go
+store.from("a").SignUrl("x.jpg", 60*time.Second)
+```
+"""
+        docs = {'docs/e.md': page}
+        odd = steps.odd_calls(docs)
+        self.assertEqual(len(odd), 2)  # sign_url and signURL are one name, time.Second says its unit
+        for h in odd:
+            self.assertTrue(all(steps.locate(p['quote'], docs[p['file']]) for p in h['places']))
+        fine = page.replace("{'width': 800}", "{'transform': {'width': 800}}").replace('60000', '60')
+        self.assertEqual(steps.odd_calls({'docs/e.md': fine}), [])
+        got = self.inspect({'calls', 'recheck'}, [[]], [opinion(), opinion()], docs=docs)
+        self.assertEqual(len(got['hints']), 2)  # found without the AI, judged by it
+
+    def test_each_changed_page_is_asked_about_alone(self):
+        docs = dict(DOCS, **{'docs/long.md': '# 缓存\n\n' + '参数不同也会命中缓存。' * 200})
+        self.inspect({'pages'}, [[]], docs=docs)
+        alone = [t for s, t in self.sent if s == steps.PAGE]
+        self.assertEqual(len(alone), 1)
+        self.assertIn('docs/long.md', alone[0])
+
+    def test_what_was_found_is_kept_until_the_text_changes(self):
+        first = self.inspect({'remember'}, [[ONE]])
+        hidden = ai_hint.pack(first['hints'])
+        earlier = ai_hint.unpack('留言' + hidden)
+        self.assertEqual([h['problem'] for h in earlier], [ONE['problem']])
+        run = lambda docs, chosen: ai_hint.inspect(docs, {}, sorted(docs), 'k', 'm', chosen, earlier=earlier)
+        with mock.patch.object(ai_hint, 'ask', lambda *a, **k: ([], {})):
+            self.assertEqual(len(run(DOCS, {'remember'})['hints']), 1)  # the AI did not see it this time
+            self.assertEqual(len(run(dict(DOCS, **{'docs/b.md': '# 暂停\n\n随时可以恢复。\n'}), {'remember'})['hints']), 0)
+        for bad in ('', ai_hint.FOUND % 'AAAA', ai_hint.FOUND % '%%%'):
+            self.assertEqual(ai_hint.unpack(bad), [])
+        self.assertEqual(ai_hint.pack([dict(first['hints'][0], verdict='误报')]), '')
 
     def test_unknown_switches_are_named(self):
         self.assertEqual(ai_hint.switches(' passes, recheck '), {'passes', 'recheck'})
