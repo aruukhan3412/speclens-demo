@@ -268,7 +268,7 @@ def verify(hints, docs, base, known, accepted=()):
         if set.intersection(*covered) or any(f == file and t in text for f, t in accepted for file, text in lines):
             dropped += 1
             continue
-        new = any(flat(q) not in flat(base.get(f, '')) for (f, _), here in quotes.items() for q in here)
+        new = any(locate(q, base.get(f, '')) is None for (f, _), here in quotes.items() for q in here)
         kept.append(dict(hint, places=places, new=new))
     kept.sort(key=lambda h: not h['new'])
     return kept, dropped

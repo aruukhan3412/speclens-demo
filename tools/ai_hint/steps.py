@@ -105,17 +105,27 @@ def flat(text):
     return re.sub(r'\s+', '', text)
 
 
+def unmarked(text):
+    """Without the signs that only format: link targets, emphasis, escapes, curly quotes. Every word and number stays."""
+    text = re.sub(r'\[([^\[\]]*)\]\([^()\s]*\)', r'\1', text).translate(str.maketrans('“”‘’', '""' + "''"))
+    return flat(re.sub(r'[*`\\]', '', text))
+
+
 def locate(quote, text):
-    """Line number of a quotation that really occurs in the document, or None."""
-    wanted = flat(quote)
-    if len(wanted) < 4:
-        return None
-    joined, starts = '', []
-    for number, line in enumerate(text.splitlines(), 1):
-        starts.append((len(joined), number))
-        joined += flat(line)
-    at = joined.find(wanted)
-    return None if at < 0 else [n for s, n in starts if s <= at][-1]
+    """Line number of a quotation that really occurs in the document, or None. The model often copies a sentence
+    as it is shown on the page, without its links and escapes: that is still the same sentence."""
+    for plain in (flat, unmarked):
+        wanted = plain(quote)
+        if len(wanted) < 4:
+            return None
+        joined, starts = '', []
+        for number, line in enumerate(text.splitlines(), 1):
+            starts.append((len(joined), number))
+            joined += plain(line)
+        at = joined.find(wanted)
+        if at >= 0:
+            return [n for s, n in starts if s <= at][-1]
+    return None
 
 
 def orders(sent, passes):

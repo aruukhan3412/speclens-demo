@@ -81,13 +81,15 @@ def main():
     parser.add_argument('--max-usd', type=float, default=1)
     parser.add_argument('--out', type=Path, default=HERE / 'results')
     parser.add_argument('--score', type=Path)
+    parser.add_argument('--data', type=Path, default=HERE / 'edits.json')
+    parser.add_argument('--groups', default='')
     args = parser.parse_args()
-    data = json.loads((HERE / 'edits.json').read_text(encoding='utf8'))
+    data = json.loads(args.data.read_text(encoding='utf8'))
     if args.score:
         score(data, args.pages, json.loads(args.score.read_text(encoding='utf8')))
         return 0
     changes = {}
-    for group in data['groups']:
+    for group in (g for g in data['groups'] if not args.groups or g['name'] in args.groups.split(',')):
         base = bench.pages(args.pages, group)
         new, lines = change(base, [e for e in data['edits'] if e['group'] == group['name']])
         changes[group['name']] = base, new
@@ -99,6 +101,18 @@ def main():
         parser.error('this uses the DeepSeek account: add --pay and set DEEPSEEK_API_KEY')
     chosen, model = ai.switches(args.steps), os.environ.get('SPECLENS_AI_MODEL') or ai.MODEL
     runs = []
+
+    real = ai.verify
+
+    def verify(hints, docs, *rest):
+        kept, dropped = real(hints, docs, *rest)
+        for h in hints:
+            for p in h['places']:
+                if steps.locate(p['quote'], docs.get(p['file'], '')) is None:
+                    print('LOST', h['problem'][:80], '|', p['file'], '|', p['quote'][:160], flush=True)
+        return kept, dropped
+
+    ai.verify = verify
 
     def ask(job):
         number, name = job

@@ -16,6 +16,8 @@ jobs:
         run: |
           git clone -q --filter=blob:none --no-checkout https://github.com/superfly/docs /tmp/pages
           cd /tmp/pages && git checkout -q 840c3e9fcc22f67c8fe6810c82ceb005c81835a7
+          git clone -q --filter=blob:none --no-checkout https://github.com/langgenius/dify-docs /tmp/cn
+          cd /tmp/cn && git sparse-checkout set zh/cloud && git checkout -q d0a0238626b9e875a76fed03b652fa21c4ec9aba
       - name: Ask
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}

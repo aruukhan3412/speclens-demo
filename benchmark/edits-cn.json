@@ -1,0 +1,191 @@
+{
+ "source": "https://github.com/langgenius/dify-docs/tree/d0a0238626b9e875a76fed03b652fa21c4ec9aba",
+ "commit": "d0a0238626b9e875a76fed03b652fa21c4ec9aba",
+ "groups": [
+  {
+   "name": "中文文档",
+   "pages": [
+    "zh/cloud/use-dify/knowledge/create-knowledge/chunking-and-cleaning-text.mdx",
+    "zh/cloud/use-dify/knowledge/create-knowledge/import-text-data/readme.mdx",
+    "zh/cloud/use-dify/knowledge/knowledge-request-rate-limit.mdx",
+    "zh/cloud/use-dify/knowledge/knowledge-storage-limit.mdx",
+    "zh/cloud/use-dify/knowledge/overview.mdx",
+    "zh/cloud/use-dify/workspace/app-run-limits.mdx",
+    "zh/cloud/use-dify/workspace/subscription-management.mdx",
+    "zh/cloud/use-dify/workspace/team-members-management.mdx"
+   ]
+  }
+ ],
+ "edits": [
+  {
+   "id": "D1",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/app-run-limits.mdx",
+   "old": "每月 1 日 00:00（UTC）重置。",
+   "new": "每月按工作空间的创建日期重置。",
+   "against": "同页下文：下月 1 日重置"
+  },
+  {
+   "id": "D2",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/app-run-limits.mdx",
+   "old": "触发器和单节点测试不受影响。",
+   "new": "触发器和单节点测试也会停止。",
+   "against": "同页上文：两者不计入这项限额"
+  },
+  {
+   "id": "D3",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/subscription-management.mdx",
+   "old": "每年需要重新验证。",
+   "new": "验证一次后长期有效，不需要重新验证。",
+   "against": "同页下文：每年需要重新验证"
+  },
+  {
+   "id": "D4",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/subscription-management.mdx",
+   "old": "教育订阅不会自动续订，因此不会产生扣费。",
+   "new": "教育订阅到期后会自动续订。",
+   "against": "同段和下一段：到期后恢复为 Sandbox，继续优惠需要重新验证"
+  },
+  {
+   "id": "D5",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/subscription-management.mdx",
+   "old": "只有工作空间所有者和管理员可在 **设置** > **账单** 中管理工作空间的订阅。",
+   "new": "只有工作空间所有者可在 **设置** > **账单** 中管理工作空间的订阅，管理员不能操作。",
+   "against": "同页下文：所有者或管理员都可以"
+  },
+  {
+   "id": "D6",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/workspace/team-members-management.mdx",
+   "old": "- **编辑者**：创建、编辑和删除应用与知识库。",
+   "new": "- **编辑者**：创建、编辑和删除应用，不能创建知识库。",
+   "against": "同页下文：编辑者可以创建知识库"
+  },
+  {
+   "id": "D7",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/knowledge/overview.mdx",
+   "old": "Professional 和 Team 套餐最大 50 MB |",
+   "new": "Professional 和 Team 套餐最大 100 MB |",
+   "against": "同页上文和上传页：50 MB"
+  },
+  {
+   "id": "D8",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/knowledge/overview.mdx",
+   "old": "两类知识库的权限选项相同，并共用文档配额、请求频率限制和知识库 API 密钥。",
+   "new": "两类知识库的权限选项相同，但文档配额和请求频率限制分开计算。",
+   "against": "另外两页：两类知识库共用配额和频率限制"
+  },
+  {
+   "id": "D9",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/knowledge/knowledge-request-rate-limit.mdx",
+   "old": "被拒绝的请求同样计入，所以马上重试只会让限制一直持续下去。",
+   "new": "被拒绝的请求不计入，可以马上重试。",
+   "against": "下一句：先等满 1 分钟再重试"
+  },
+  {
+   "id": "D10",
+   "group": "中文文档",
+   "label": "矛盾",
+   "file": "zh/cloud/use-dify/knowledge/knowledge-storage-limit.mdx",
+   "old": "检索和删除仍可正常使用。有了空间之后",
+   "new": "删除仍可正常使用，但应用无法再检索知识库。有了空间之后",
+   "against": "同页下文：超出上限时仍可检索"
+  },
+  {
+   "id": "D11",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/workspace/app-run-limits.mdx",
+   "old": "无论哪种情况，已在进行的运行都会正常完成。",
+   "new": "两种情况下，已经开始的运行都会正常完成。"
+  },
+  {
+   "id": "D12",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/workspace/subscription-management.mdx",
+   "old": "变更在下个计费周期开始时生效，在此之前你可继续使用当前计划。",
+   "new": "变更从下个计费周期起生效，之前仍可使用当前计划。"
+  },
+  {
+   "id": "D13",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/workspace/team-members-management.mdx",
+   "old": "- **Professional**：3 个成员",
+   "new": "- **Professional**：最多 3 个成员"
+  },
+  {
+   "id": "D14",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/workspace/team-members-management.mdx",
+   "old": "链接 72 小时后过期。",
+   "new": "链接 3 天后过期。"
+  },
+  {
+   "id": "D15",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/overview.mdx",
+   "old": "新项目建议从这里开始。",
+   "new": "如果是新项目，建议选择这一类。"
+  },
+  {
+   "id": "D16",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/knowledge-request-rate-limit.mdx",
+   "old": "- 每次召回测试。",
+   "new": "- 每做一次召回测试。"
+  },
+  {
+   "id": "D17",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/knowledge-storage-limit.mdx",
+   "old": "用量数据不是实时的，上传或删除后可能要过几分钟才会更新。",
+   "new": "用量数据会延迟几分钟更新，上传或删除后请稍等。"
+  },
+  {
+   "id": "D18",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/create-knowledge/import-text-data/readme.mdx",
+   "old": "每个分段最多支持 10 个图片附件，超出的图片不会提取。",
+   "new": "每个分段至多支持 10 个图片附件，多出的图片不会提取。"
+  },
+  {
+   "id": "D19",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/create-knowledge/chunking-and-cleaning-text.mdx",
+   "old": "超过此限制的文本将被强制拆分，无论分隔符设置如何。",
+   "new": "超过此限制的文本将被强制拆分，无论分隔符设置如何。建议先预览分段效果。"
+  },
+  {
+   "id": "D20",
+   "group": "中文文档",
+   "label": "正常",
+   "file": "zh/cloud/use-dify/knowledge/knowledge-request-rate-limit.mdx",
+   "old": "如果经常触及上限，建议升级套餐。",
+   "new": "如果经常触及上限，可以考虑升级套餐。"
+  }
+ ]
+}
