@@ -74,7 +74,9 @@ def around(text, a, b):
 
 
 PAST = re.compile(
-    r'原为|原来|原先|原本|原(?=[^则因始]{0,12}$)|此前|之前|以前|曾经|曾为|过去|旧版|\b(?:formerly|previously|used to be|was|were|up from|down from|instead of)\b',
+    r'原为|原来|原先|原本|原(?=[^则因始]{0,12}$)|此前|之前|以前|曾经|曾为|过去|旧版|\b(?:formerly|previously|used to be|up from|down from|instead of)\b'
+    # "was raised to 64 TB" gives the new value, not the old one
+    r'|\b(?:was|were)\b(?!(?:\s+\w+)?\s+(?:changed|raised|increased|reduced|lowered|extended|cut|updated|set)\s+to\b)',
     re.I,
 )
 
@@ -88,26 +90,35 @@ NOW = re.compile(r'现在|目前|现为|现已|当前|如今|\b(?:now|currently|
 CHANGE = r'提升|提高|调整|增加|上调|下调|降低|降|扩大|改|变更|变|\b(?:increas|rais|chang|reduc|lower|upgrad|expand)\w*'
 
 
+# "$0.35/GB-month", "per compute unit hour": the period may follow the unit that is counted.
+_EACH = r'(?:/|\bper[\s-])\s*[A-Za-z]{1,12}(?:[\s-][A-Za-z]{1,12}){0,2}?[\s-]'
 PERIODS = dict(
-    秒=r'每秒|/\s*秒|/\s*s(?:ec(?:ond)?)?\b|(?:per|each|every) second\b',
-    分钟=r'每分钟|/\s*分钟|/\s*min(?:ute)?\b|(?:per|each|every) minute\b',
-    小时=r'每小时|/\s*小时|/h(?:r|our)?\b|(?:per|each|every) hour\b|hourly',
-    天=r'每天|每日|/\s*[天日]|/day\b|(?:per|each|every|a) day\b|daily',
-    周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|(?:per|each|every) week\b|weekly',
-    月=r'每个?月|/\s*月|/mo(?:nth)?\b|(?:per|each|every) month\b|monthly|\ba month\b',
+    秒=r'每秒|/\s*秒|/\s*s(?:ec(?:ond)?)?\b|(?:per|each|every) second\b|' + _EACH + r'sec(?:ond)?\b',
+    分钟=r'每分钟|/\s*分钟|/\s*min(?:ute)?\b|(?:per|each|every) minute\b|' + _EACH + r'min(?:ute)?\b',
+    小时=r'每小时|/\s*小时|/h(?:r|our)?\b|(?:per|each|every) hour\b|hourly|' + _EACH + r'h(?:ou)?r\b',
+    天=r'每天|每日|/\s*[天日]|/day\b|(?:per|each|every|a) day\b|daily|' + _EACH + r'day\b',
+    周=r'每周|每星期|/\s*周|/w(?:ee)?k\b|(?:per|each|every) week\b|weekly|' + _EACH + r'week\b',
+    月=r'每个?月|/\s*月|/mo(?:nth)?\b|(?:per|each|every) month\b|monthly|\ba month\b|[·・]\s*月|' + _EACH + r'mo(?:nth)?\b',
     季度=r'每(?:个)?季度?|/\s*季度?|/quarter\b|(?:per|each|every) quarter\b|quarterly',
-    年=r'每年|/\s*年|/y(?:ea)?r\b|(?:per|each|every) year\b|yearly|annual',
+    年=r'每年|/\s*年|/y(?:ea)?r\b|(?:per|each|every|a) year\b|yearly|annual|[·・]\s*年|' + _EACH + r'y(?:ea)?r\b',
 )
 
 
+# "cannot exceed 5 GB" and "don't create more than 5" are ways to write a limit.
+_NO = r"\b(?:cannot|can not|never|not|(?:can|do|does|did|is|are|was|were|will|wo|would|must|should)n?['’]t)\b"
+_MORE = r'(?=\s+(?:\w+\s+){0,3}?(?:exceed|(?:more|larger|bigger|longer|greater|higher|over) ?(?:than)?)\b)'
+
+
 UPPER = re.compile(
-    r'[≤<＜]|最大|最多|最高|最长|至多|不超过|(?:不能|不得|不可|不允许|无法)[^，。；]{0,6}?(?:超过|超出|多于|大于|高于)|上限|以内|\b(?:maximum|max|at most|up to|no more than|limited to|(?:cannot|can.t|may not|must not) exceed)\b',
+    r'[≤<＜]|最大|最多|最高|最长|至多|不超过|(?:不能|不得|不可|不允许|无法)[^，。；]{0,6}?(?:超过|超出|多于|大于|高于)|上限|以内|不多于|不高于|不大于|\b(?:maximum|max|at most|up to|no more than|limited to)\b|'
+    + _NO
+    + _MORE,
     re.I,
 )
 
 
 LOWER = re.compile(
-    r'\b(?:from|starting (?:at|from))\s*[$€£¥]?\s*#|#\s*(?:元|美元|次|个|人|名|位|项|条)\s*起(?![来始])|#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|最短|至少|不低于|不少于|下限|以上|起步|\b(?:at least|minimum|no less than|or more)\b',
+    r'\b(?:from|starting (?:at|from))\s*[$€£¥]?\s*#|#\s*(?:元|美元|次|个|人|名|位|项|条)\s*起(?![来始])|#\s*(?:[A-Za-z]+|小时|天)?\s*起(?!来)|[≥>＞]|#\s*[A-Za-z]*\s*\+|最小|最少|最低|最短|至少|不低于|不少于|下限|以上(?!传)|起步|\b(?:at least|minimum|no less than|or more)\b',
     re.I,
 )
 
@@ -143,7 +154,9 @@ RANGE = re.compile(r'\d\s*(?:[A-Za-z%]+|小时|天)?\s*(?:[-–—~～至到]|\b
 
 
 DENY = re.compile(
-    r'不再|并非|不是|取消|暂停|停止|停用|停售|废止|作废|暂不提供|已失效|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\b(?:no longer|not)\b',
+    r'不再|并非|不是|取消|暂停|停止|停用|停售|废止|作废|暂不提供|已失效|废弃|下线|\b(?:discontinued|removed|suspended|deprecated)\b|\bno longer\b|'
+    + _NO
+    + _MORE.replace('(?=', '(?!'),
     re.I,
 )
 
@@ -236,8 +249,14 @@ TAG = re.compile(r'</?[A-Za-z][^<>]{0,2000}>')
 
 # "不能申请退款" denies; "不能超过 5 GB" is only another way to write a limit.
 FORBID = re.compile(
-    r'(?:不能|不可以?|不得|不允许|不予|无法|禁止|不支持|不提供)(?![^，。；#]{0,6}(?:超过|超出|多于|大于|高于|少于|低于|小于))'
-    r"|\b(?:cannot|can't|can not|unable to)\b(?!\s+(?:exceed|be (?:more|larger|less|longer)))",
+    r'(?:不能|不可以?|不得|不允许|不予|无法|禁止|不支持|不提供|不会|不需要|不(?:再|会|能)?(?:包含|保留|保存|赠送|附赠|开放|享有)|(?:没有|并未|未)(?:包含|保留|保存|赠送|提供|开放))(?![^，。；#]{0,6}(?:超过|超出|多于|大于|高于|少于|低于|小于))'
+    r'|\bunable to\b|' + _NO + _MORE.replace('(?=', '(?!').replace('exceed|', 'exceed|less|fewer|smaller|shorter|'),
+    re.I,
+)
+# "Neon doesn't retain a history of changes, with a default of 6 hours": the verb stands in an earlier clause.
+REFUSED = re.compile(
+    rf'(?:{_NO}|\bno longer)\s+(?:\w+\s+)?(?:include|support|retain|keep|provide|offer|allow|store)s?\b(?!.*\b(?:but|however|only|until|unless)\b)'
+    r'|不(?:再|会)?(?:包含|保留|保存|提供|支持|赠送)(?!.*(?:但|不过|只|仅|除非))',
     re.I,
 )
 
@@ -258,6 +277,7 @@ def sense(text, a, b):
     own = re.split(r'[。；;，,]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;，,]|\.\s', text[b:])[0]
     find = lambda t, group=PERIODS: {k for k, rx in group.items() if re.search(rx, t, re.I)}
     whole = re.split(r'[。；;]|\.\s', text[:a])[-1] + ' # ' + re.split(r'[。；;]|\.\s', text[b:])[0]
+    lead = re.split(r'[。；;]|\.\s', text[:a])[-1]
     return dict(
         basis=find(own, BASIS),
         bases=find(text, BASIS),
@@ -269,7 +289,7 @@ def sense(text, a, b):
         lower=bool(LOWER.search(own)),
         within=bool(WITHIN.search(own)),
         later=bool(LATER.search(own)),
-        deny=bool(DENY.search(own) or FORBID.search(own) or doc_context.expired(whole) or '暂不提供' in whole),
+        deny=bool(DENY.search(own) or FORBID.search(own) or REFUSED.search(lead) or doc_context.expired(whole) or '暂不提供' in whole),
     )
 
 
@@ -313,8 +333,8 @@ def shift(line, text, a, b):
         why.append('原下限约束未再说明')
     if old['deny'] and not new['deny']:
         why.append('原否定条件未再说明')
-    charge = r'超出后(?:免费|不收费|立即封停|停止服务|按小时计费)|不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
-    if re.search(charge, text, re.I) and not re.search(charge, line, re.I):
+    charge = r'(?<!是否)不收费(?!用)|超出后(?:免费|不收费|立即封停|停止服务|按小时计费)|不再收费|免收|不再收取|免费使用|no (?:extra )?charge'
+    if bool(re.search(charge, text, re.I)) != bool(re.search(charge, line, re.I)):
         why.append('计费条件变化')
     if '不足' in text and '不足' not in line:
         why.append('新增不足条件')

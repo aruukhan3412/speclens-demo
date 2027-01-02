@@ -19,7 +19,7 @@ LIMIT = re.compile(
 PLAN = re.compile(r'[\u3400-\u9fff]{1,6}版|\b(?:free|pro|enterprise|team|paid|starter|business)\b', re.I)
 CORRECTION = re.compile(
     r'现为|目前为|新上限|更新为|上调为|下调为|更正|修正|该上限|此上限|本套餐|增至|改为|升至|调至|调整为|降至|实际|'
-    r'\b(?:correction|corrected|raised|increased|reduced|updated|now|this limit)\b',
+    r'\b(?:correction|corrected|raised|increased|reduced|lowered|updated|now|this limit|(?:changed|extended|cut|set) to)\b',
     re.I,
 )
 APPLIES = re.compile(

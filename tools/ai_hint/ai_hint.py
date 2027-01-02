@@ -46,7 +46,7 @@ SYSTEM = """你负责检查一款产品的文档是否互相矛盾。只提醒�
 
 只报告同时满足以下条件的问题：
 - 两处原文讲的是同一套餐、同一指标、同一条件，用户照着其中一处做会出错。一处写“不能、不提供、只有、所有”，另一处却说某种情况下可以，而前一处附近没有提到这个例外，也属于这一类。
-- 能从两处各抄出一句原文作为证据。原文必须逐字照抄，不含行号，不改写，不省略。
+- 能从两处各抄出一句原文作为证据。两句可以在不同的页面，也可以在同一段话里。原文必须逐字照抄，不含行号，不改写，不省略。
 
 不要报告：
 - 单位换算后相等的数值（例如 7 天与 168 小时）、同义改写、文风和错别字。
@@ -247,17 +247,20 @@ def ask(text, key, model, system=SYSTEM, parse=read, until=None, effort=''):
 
 
 def verify(hints, docs, base, known, accepted=()):
-    """Keep hints whose quotations are real, in two places, not judged by a rule and not ignored."""
+    """Keep hints with two real quotations, not judged by a rule and not ignored. Both may stand in one line."""
     kept, dropped = [], 0
     for hint in hints:
-        places = {}
+        quotes = {}
         for p in hint['places']:
             line = locate(p['quote'], docs.get(p['file'], ''))
             if line is None:
-                places = None
+                quotes = {}
                 break
-            places[p['file'], line] = ' '.join(p['quote'].split())
-        if not places or len(places) < 2:
+            quote, here = ' '.join(p['quote'].split()), quotes.setdefault((p['file'], line), [])
+            if not any(quote in q or q in quote for q in here):
+                here.append(quote)
+        places = {place: steps.BOTH.join(q) for place, q in quotes.items()}
+        if sum(map(len, quotes.values())) < 2:
             dropped += 1
             continue
         lines = [(file, flat(docs[file].splitlines()[line - 1])) for file, line in places]
@@ -265,7 +268,7 @@ def verify(hints, docs, base, known, accepted=()):
         if set.intersection(*covered) or any(f == file and t in text for f, t in accepted for file, text in lines):
             dropped += 1
             continue
-        new = any(flat(q) not in flat(base.get(f, '')) for (f, _), q in places.items())
+        new = any(flat(q) not in flat(base.get(f, '')) for (f, _), here in quotes.items() for q in here)
         kept.append(dict(hint, places=places, new=new))
     kept.sort(key=lambda h: not h['new'])
     return kept, dropped
@@ -439,7 +442,7 @@ def pack(hints):
         dict(
             problem=h['problem'],
             suggestion=h['suggestion'],
-            places=[dict(file=f, quote=q) for (f, _), q in h['places'].items()],
+            places=[dict(file=f, quote=q) for (f, _), both in h['places'].items() for q in both.split(steps.BOTH)],
         )
         for h in hints
     ]
