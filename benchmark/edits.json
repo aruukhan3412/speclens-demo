@@ -1,0 +1,547 @@
+{
+ "source": "https://github.com/superfly/docs/tree/840c3e9fcc22f67c8fe6810c82ceb005c81835a7",
+ "commit": "840c3e9fcc22f67c8fe6810c82ceb005c81835a7",
+ "rule": "矛盾：提醒引用了改动的那一行，并且另外引用了至少一处原文，才算找到。正常：任何提醒引用了改动的那一行，都算误报。",
+ "groups": [
+  {
+   "name": "计费",
+   "pages": [
+    "about/pricing.mdx",
+    "about/billing.mdx",
+    "about/cost-management.mdx",
+    "about/free-plan.mdx",
+    "about/support.mdx"
+   ]
+  },
+  {
+   "name": "存储卷",
+   "pages": [
+    "volumes/overview.mdx",
+    "volumes/snapshots.mdx",
+    "volumes/volume-manage.mdx",
+    "volumes/volume-states.mdx"
+   ]
+  },
+  {
+   "name": "网络",
+   "pages": [
+    "networking/services.mdx",
+    "networking/flycast.mdx",
+    "networking/egress-ips.mdx",
+    "networking/private-networking.mdx"
+   ]
+  }
+ ],
+ "edits": [
+  {
+   "id": "A1",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/billing.mdx",
+   "old": "by \\$0.15 per GB per month.",
+   "new": "by \\$0.18 per GB per month.",
+   "against": "价格页：停止的 Machine 每 GB 0.15 美元"
+  },
+  {
+   "id": "A2",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/free-plan.mdx",
+   "old": "It's a one-time credit, and it expires after 7 days.",
+   "new": "It's a one-time credit, and it expires after 30 days.",
+   "against": "价格页和同页下文：7 天"
+  },
+  {
+   "id": "A3",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/billing.mdx",
+   "old": "Volume billing is pro-rated to the hour.",
+   "new": "Volume billing is pro-rated to the day.",
+   "against": "价格页：按小时"
+  },
+  {
+   "id": "A4",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/cost-management.mdx",
+   "old": "reaches 90% and 100% of an amount",
+   "new": "reaches 75% and 100% of an amount",
+   "against": "计费页：90%"
+  },
+  {
+   "id": "A5",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/billing.mdx",
+   "old": "You're billed for volumes that aren't attached to Machines, and for volumes that are attached to Machines in any state, including stopped Machines.",
+   "new": "You're only billed for volumes while they're attached to a Machine. Volumes that aren't attached to a Machine are free.",
+   "against": "价格页：不管有没有挂载都收费"
+  },
+  {
+   "id": "A6",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/free-plan.mdx",
+   "old": "Adding a card doesn't upgrade your plan. Your organization stays on the Free plan.",
+   "new": "Adding a card moves your organization from the Free plan to the Developer plan.",
+   "against": "同页和价格页：加卡后仍是免费版，每月 5 美元"
+  },
+  {
+   "id": "A7",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/cost-management.mdx",
+   "old": "Ingress is free.",
+   "new": "Ingress is billed at the same rates.",
+   "against": "价格页：流入数据免费"
+  },
+  {
+   "id": "A8",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/pricing.mdx",
+   "old": "**There's currently no charge for the Fly.io registry.** You aren't charged for storing images or for any registry traffic, including pulls to your own computer or CI.",
+   "new": "**Images in the Fly.io registry are billed at \\$0.02/GB per month.** Pulls to your own computer or CI are free.",
+   "against": "计费页：存放镜像不收费"
+  },
+  {
+   "id": "A9",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/free-plan.mdx",
+   "old": "- **Machines:** up to 3, with no performance Machines.",
+   "new": "- **Machines:** up to 5, with no performance Machines.",
+   "against": "价格页：最多 3 台"
+  },
+  {
+   "id": "A10",
+   "group": "计费",
+   "label": "矛盾",
+   "file": "about/billing.mdx",
+   "old": "It doesn't stop your Machines or other resources, and it doesn't cap your bill.",
+   "new": "When usage reaches the full amount, Fly.io also stops your Machines until the next month.",
+   "against": "费用管理页：只提醒，不会停止任何资源"
+  },
+  {
+   "id": "A11",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/billing.mdx",
+   "old": "You can view and download invoices from the **Billing** section",
+   "new": "Invoices can be viewed and downloaded in the **Billing** section"
+  },
+  {
+   "id": "A12",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/pricing.mdx",
+   "old": "Dedicated IPv4 addresses are \\$2/mo.",
+   "new": "Dedicated IPv4 addresses cost \\$2 per month."
+  },
+  {
+   "id": "A13",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/free-plan.mdx",
+   "old": "- **Volumes:** up to 5GB each.",
+   "new": "- **Volumes:** each volume can be as large as 5GB."
+  },
+  {
+   "id": "A14",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/billing.mdx",
+   "old": "Billing for Fly.io is monthly per organization.",
+   "new": "Billing for Fly.io is monthly per organization. Invoices are in US dollars."
+  },
+  {
+   "id": "A15",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/cost-management.mdx",
+   "old": "Outbound data transfer is billed at \\$0.02/GB in North America and Europe",
+   "new": "Outbound data transfer is billed at \\$20 per 1,000 GB (\\$0.02/GB) in North America and Europe"
+  },
+  {
+   "id": "A16",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/support.mdx",
+   "old": "We're in the forums regularly to help out with customer issues and post new feature announcements.",
+   "new": "Our team regularly answers questions and announces new features there."
+  },
+  {
+   "id": "A17",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/billing.mdx",
+   "old": "Billing Organizations can have a max of 100 Linked Organizations.",
+   "new": "A Billing Organization can have no more than 100 Linked Organizations."
+  },
+  {
+   "id": "A18",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/billing.mdx",
+   "old": "even though we have not collected any money.",
+   "new": "even though we have not collected any money. Many banks remove it sooner."
+  },
+  {
+   "id": "A19",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/free-plan.mdx",
+   "old": "You can't invite other members.",
+   "new": "You can't invite other members while you're on the Free plan."
+  },
+  {
+   "id": "A20",
+   "group": "计费",
+   "label": "正常",
+   "file": "about/pricing.mdx",
+   "old": "Machine prices vary by region; see",
+   "new": "Prices for Machines differ from region to region; see"
+  },
+  {
+   "id": "B1",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/volume-manage.mdx",
+   "old": "change the number of days we retain snapshots (default is 5 days).",
+   "new": "change the number of days we retain snapshots (default is 7 days).",
+   "against": "其他页：默认 5 天"
+  },
+  {
+   "id": "B2",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/snapshots.mdx",
+   "old": "but you can set volume snapshot retention from 1 to 60 days.",
+   "new": "but you can set volume snapshot retention from 1 to 90 days.",
+   "against": "概述页：1 至 60 天"
+  },
+  {
+   "id": "B3",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/overview.mdx",
+   "old": "to make it larger, but you can't shrink a volume.",
+   "new": "to make it larger, and you can shrink it again as long as your data still fits.",
+   "against": "管理页：不能缩小"
+  },
+  {
+   "id": "B4",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/snapshots.mdx",
+   "old": "Restore data from the volume snapshot into a new volume of equal or greater size:",
+   "new": "Restore data from the volume snapshot into a new volume. The new volume can be smaller than the original:",
+   "against": "概述页：必须相同或更大"
+  },
+  {
+   "id": "B5",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/volume-manage.mdx",
+   "old": "By default, we place the new volume on a separate physical host in the same region.",
+   "new": "By default, we place the new volume on the same physical host as the source volume.",
+   "against": "概述页：放在另一台物理主机"
+  },
+  {
+   "id": "B6",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/volume-manage.mdx",
+   "old": "After you fork a volume, the new volume is independent of the source volume. The new volume and the source volume do not continue to sync.",
+   "new": "After you fork a volume, changes to the source volume are copied to the new volume every few minutes.",
+   "against": "概述页：两者独立，内容不同步"
+  },
+  {
+   "id": "B7",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/overview.mdx",
+   "old": "Volumes are, by default, created with encryption-at-rest enabled for additional protection of the data on the volume. Use `--no-encryption` to instead create an unencrypted volume.",
+   "new": "Volumes are, by default, created without encryption. Use `--encrypted` to turn on encryption-at-rest.",
+   "against": "快照页：加密默认为 true"
+  },
+  {
+   "id": "B8",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/overview.mdx",
+   "old": "A Machine can only mount one volume at a time and a volume can be attached to only one Machine.",
+   "new": "A Machine can only mount one volume at a time, but a volume can be attached to up to three Machines.",
+   "against": "同页：一对一"
+  },
+  {
+   "id": "B9",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/volume-manage.mdx",
+   "old": "`fly machine clone` doesn't write data into the new volume.",
+   "new": "`fly machine clone` also copies the data into the new volume.",
+   "against": "同页：新卷是空的"
+  },
+  {
+   "id": "B10",
+   "group": "存储卷",
+   "label": "矛盾",
+   "file": "volumes/snapshots.mdx",
+   "old": "We automatically take daily snapshots of all Fly Volumes.",
+   "new": "We automatically take weekly snapshots of all Fly Volumes.",
+   "against": "其他页：每天"
+  },
+  {
+   "id": "B11",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/overview.mdx",
+   "old": "Volumes exist on a single server in a single [region](/reference/regions).",
+   "new": "Each volume lives on one server in one [region](/reference/regions)."
+  },
+  {
+   "id": "B12",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/snapshots.mdx",
+   "old": "that we store a volume snapshot. The default is 5 days.",
+   "new": "that we store a volume snapshot. Unless you change it, that's 5 days."
+  },
+  {
+   "id": "B13",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/volume-manage.mdx",
+   "old": "Use the `--count` option to create more than one volume.",
+   "new": "To create several volumes at once, use the `--count` option."
+  },
+  {
+   "id": "B14",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/volume-states.mdx",
+   "old": "`pending_destroy` state for 1 week before",
+   "new": "`pending_destroy` state for 7 days before"
+  },
+  {
+   "id": "B15",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/overview.mdx",
+   "old": "| shared-cpu-4x | 8000 | 32MiB/s |",
+   "new": "| shared-cpu-4x | 8,000 | 32 MiB/s |"
+  },
+  {
+   "id": "B16",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/volume-manage.mdx",
+   "old": "Use the `--region` option to set a [region](/reference/regions), or select a region when prompted.",
+   "new": "Use the `--region` option to set a [region](/reference/regions), or select a region when prompted. Pick a region close to your users."
+  },
+  {
+   "id": "B17",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/overview.mdx",
+   "old": "The default volume size is 1GB when you create a volume with the `fly volumes create` command, and when you use",
+   "new": "New volumes are 1GB unless you choose another size, both with the `fly volumes create` command and when you use"
+  },
+  {
+   "id": "B18",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/snapshots.mdx",
+   "old": "The snapshot might take a few seconds or longer to complete, depending on the volume size.",
+   "new": "The snapshot might take a few seconds or longer to complete, depending on the volume size. You can keep using the volume in the meantime."
+  },
+  {
+   "id": "B19",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/volume-manage.mdx",
+   "old": "Repeat the preceding steps as needed to create more Machines with volumes.",
+   "new": "Repeat these steps to add more Machines with volumes."
+  },
+  {
+   "id": "B20",
+   "group": "存储卷",
+   "label": "正常",
+   "file": "volumes/overview.mdx",
+   "old": "You can also [create a snapshot of a volume](/volumes/snapshots#create-a-volume-snapshot) on demand.",
+   "new": "Snapshots can also be [created on demand](/volumes/snapshots#create-a-volume-snapshot)."
+  },
+  {
+   "id": "C1",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/egress-ips.mdx",
+   "old": "costs \\$3.60/mo, billed hourly.",
+   "new": "costs \\$3.60/mo, billed once a month in advance.",
+   "against": "公网服务页：按小时计费"
+  },
+  {
+   "id": "C2",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/services.mdx",
+   "old": "IPv6 addresses and shared IPv4 Anycast addresses are free. Dedicated IPv4 addresses are [billed](/about/pricing#anycast-ip-addresses) monthly.",
+   "new": "IPv6 Anycast addresses are free. Shared and dedicated IPv4 addresses are [billed](/about/pricing#anycast-ip-addresses) monthly.",
+   "against": "同页下文：共享 IPv4 免费"
+  },
+  {
+   "id": "C3",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/services.mdx",
+   "old": "This assigns an IPv4 and IPv6 pair to your app in one region, shared by the app's Machines in that region.",
+   "new": "This assigns an IPv4 and IPv6 pair to your app, shared by the app's Machines in all regions.",
+   "against": "出口 IP 页：每个地区需要各自分配"
+  },
+  {
+   "id": "C4",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/egress-ips.mdx",
+   "old": "App-scoped egress IPs are only released when you explicitly run `fly ips release-egress`. They persist across Machine destruction and deployments.",
+   "new": "App-scoped egress IPs are released and replaced with new ones on every deployment.",
+   "against": "同页上文：重建 Machine 时不会删除"
+  },
+  {
+   "id": "C5",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/flycast.mdx",
+   "old": "requests to your private apps get routed through the Fly Proxy, rather than Machine-to-Machine via default [private networking](/networking/private-networking).",
+   "new": "requests to your private apps go straight from Machine to Machine, without passing through the Fly Proxy.",
+   "against": "同页下文：由 Fly Proxy 转发"
+  },
+  {
+   "id": "C6",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/private-networking.mdx",
+   "old": "only return 6PN information for started (running) Machines. Any stopped Machines, including those autostopped by Fly Proxy, are not included in the response to the DNS query.",
+   "new": "return 6PN information for all Machines of an app, whether they are started or stopped.",
+   "against": "同页上文：只包含已启动的"
+  },
+  {
+   "id": "C7",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/private-networking.mdx",
+   "old": "because of their 6PN addresses, but applications from other organizations can't.",
+   "new": "because of their 6PN addresses, and applications from other organizations can reach them in the same way.",
+   "against": "同段：不同的 6PN 之间不转发"
+  },
+  {
+   "id": "C8",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/services.mdx",
+   "old": "Fly.io supports version 1 (human-readable header format) of the PROXY protocol by default",
+   "new": "Fly.io uses version 2 (binary header format) of the PROXY protocol by default",
+   "against": "下一句：需要配置才使用版本 2"
+  },
+  {
+   "id": "C9",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/services.mdx",
+   "old": "which has a TLS (and HTTP) handler by default on port 443.",
+   "new": "which has a TLS (and HTTP) handler by default on port 8443.",
+   "against": "同页上文：443 端口"
+  },
+  {
+   "id": "C10",
+   "group": "网络",
+   "label": "矛盾",
+   "file": "networking/egress-ips.mdx",
+   "old": "- Each static egress IP can support up to 64 Machines. If you need more than 64 Machines in one region, you will need to allocate multiple static egress IPs.",
+   "new": "- Any number of Machines in a region can share one static egress IP.",
+   "against": "同页开头：会限制能运行的 Machine 数量"
+  },
+  {
+   "id": "C11",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/services.mdx",
+   "old": "Five minutes is likely enough, but this varies wildly.",
+   "new": "About 300 seconds is usually enough, but this varies wildly."
+  },
+  {
+   "id": "C12",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/flycast.mdx",
+   "old": "There are a few ways to add a Flycast address to an existing app.",
+   "new": "You can add a Flycast address to an existing app in several ways."
+  },
+  {
+   "id": "C13",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/egress-ips.mdx",
+   "old": "- Use static egress only when required.",
+   "new": "- Only use static egress when you need it."
+  },
+  {
+   "id": "C14",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/private-networking.mdx",
+   "old": "You can even connect your dev laptop to your 6PN.",
+   "new": "Your dev laptop can join your 6PN as well."
+  },
+  {
+   "id": "C15",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/services.mdx",
+   "old": "### Dedicated IPv4\n\nDedicated IPv4 addresses are [billed](/about/pricing#anycast-ip-addresses) monthly.",
+   "new": "### Dedicated IPv4\n\nYou pay for dedicated IPv4 addresses [every month](/about/pricing#anycast-ip-addresses)."
+  },
+  {
+   "id": "C16",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/services.mdx",
+   "old": "Most apps need additional logic to accept the PROXY protocol",
+   "new": "Most apps need some extra code to accept the PROXY protocol"
+  },
+  {
+   "id": "C17",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/private-networking.mdx",
+   "old": "Learn more about [connecting to app services](/networking/app-services).",
+   "new": "Learn more about [connecting to app services](/networking/app-services). If a connection fails, first check that the app listens on the right port."
+  },
+  {
+   "id": "C18",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/egress-ips.mdx",
+   "old": "up to 1024 concurrent connections to _each_ destination IP address.",
+   "new": "up to 1,024 simultaneous connections to _each_ destination IP address."
+  },
+  {
+   "id": "C19",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/flycast.mdx",
+   "old": "Learn more about [custom private networks](/networking/custom-private-networks).",
+   "new": "Learn more about [custom private networks](/networking/custom-private-networks). Most apps don't need one."
+  },
+  {
+   "id": "C20",
+   "group": "网络",
+   "label": "正常",
+   "file": "networking/services.mdx",
+   "old": "On Debian, `dig` belongs to the `dnsutils` package.",
+   "new": "On Debian, install the `dnsutils` package to get `dig`."
+  }
+ ]
+}

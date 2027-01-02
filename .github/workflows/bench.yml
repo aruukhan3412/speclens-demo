@@ -1,0 +1,24 @@
+name: AI bench
+on:
+  push:
+    branches: [bench-new]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pages
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/superfly/docs /tmp/pages
+          cd /tmp/pages && git checkout -q 840c3e9fcc22f67c8fe6810c82ceb005c81835a7
+      - name: Ask
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          bash benchmark/job.sh
+          for f in benchmark/results/*.json; do echo "RESULT $(python3 -c 'import sys,base64,zlib;print(base64.b64encode(zlib.compress(open(sys.argv[1],"rb").read(),9)).decode())' "$f")"; done
